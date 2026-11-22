@@ -8,8 +8,8 @@
 discovery/     ต้นฉบับจากลูกค้า → product brief → คำถามที่ยังเปิด     (G0)
 requirements/  แตก brief เป็น REQ ทีละเรื่อง → review → ลงนาม          (G1)
 openspec/      spec ของแต่ละ REQ → อนุมัติ                              (G2)
-api/, web/     โค้ด API และหน้าเว็บ                                     (G3)  ← REQ-001 อยู่ตรงนี้
-e2e/           Playwright ทุก AC                                        (G4)
+api/, web/     โค้ด API และหน้าเว็บ                                     (G3)
+e2e/           Playwright ทุก AC                                        (G4)  ← REQ-001 ผ่านแล้ว รอ archive (G5)
 ```
 กฎทำงานทั้งหมดอยู่ใน [CLAUDE.md](CLAUDE.md)
 

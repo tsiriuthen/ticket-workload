@@ -1,0 +1,16 @@
+{
+  "name": "ticket-workload-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright end-to-end tests for ticket-workload, tagged by requirement and acceptance criterion",
+  "scripts": {
+    "test": "playwright test",
+    "test:req": "playwright test --grep",
+    "report": "playwright show-report",
+    "agents:init": "playwright init-agents --loop=claude"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.15.0"
+  }
+}

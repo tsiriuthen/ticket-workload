@@ -32,8 +32,8 @@ Layout changed after G2: everything is in this repository, the API in `api/` and
 - [x] 2.8 English text for every screen in this change (AC-18) and `npm run build` green
 
 ## 3. e2e
-- [ ] 3.1 Set up `e2e/` (Playwright, config that starts the API and web app)
-- [ ] 3.2 Test plan `e2e/specs/req-001-account-org-signup.md` from the scenarios
-- [ ] 3.3 `e2e/tests/req-001-account-org-signup.spec.ts`, one test per AC tagged `@REQ-001 @AC-n`
-- [ ] 3.4 Run `npx playwright test --grep @REQ-001`, all green (G4)
-- [ ] 3.5 Create `docs/traceability.md` with the REQ-001 row: AC → scenario → code → unit test → e2e test → result
+- [x] 3.1 Set up `e2e/` (Playwright, config that starts the API and web app) — _e2e/ with Playwright 1.65; config starts or reuses api and web; browser time zone Asia/Bangkok_
+- [x] 3.2 Test plan `e2e/specs/req-001-account-org-signup.md` from the scenarios — _e2e/specs/req-001-account-org-signup.md_
+- [x] 3.3 `e2e/tests/req-001-account-org-signup.spec.ts`, one test per AC tagged `@REQ-001 @AC-n` — _18 tests, one per AC_
+- [x] 3.4 Run `npx playwright test --grep @REQ-001`, all green (G4) — _18/18 passed; --repeat-each=2: 36/36, none flaky_
+- [x] 3.5 Create `docs/traceability.md` with the REQ-001 row: AC → scenario → code → unit test → e2e test → result — _docs/traceability.md_

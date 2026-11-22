@@ -1,0 +1,74 @@
+# ticket-workload delivery: working rules for Claude
+
+This repository is where ticket-workload features are discovered, specified and verified with AI help. It holds the client source, the product brief, requirements, OpenSpec specs and the Playwright suite. Code lives in two sibling repositories, created when the first change is approved (G2).
+
+```
+D:\CorpT\
+  ticket-workload/        <- start Claude Code here:  claude --add-dir ../ticket-workload-api ../ticket-workload-web
+    discovery/            client source (never edited), product brief, open questions
+    requirements/         REQ-xxx-*/requirement.md (Thai) + review.md
+    openspec/             specs = current behaviour, changes = work in progress (English)
+    e2e/                  Playwright tests tagged @REQ-xxx @AC-n (created with the first change)
+  ticket-workload-api/    Hapi modular monolith, Prisma, PostgreSQL with row-level security
+  ticket-workload-web/    Angular 20
+```
+
+## 1. Roles
+
+| Role | Owns | Claude helps by | Claude must not |
+| --- | --- | --- | --- |
+| Client | `discovery/intake-*.md` (their answers) | Running intake rounds with the `ai-delivery-kit:client-intake` skill | Edit, tidy or translate an answer |
+| BA / SA | `requirements/REQ-xxx-*/requirement.md` once signed | Drafting a requirement from the brief, reviewing it in rounds (`review.md`), turning answers into BR and AC | Sign, or change a signed requirement without a new review round the BA asked for |
+| Developer | `openspec/changes/*`, code in the sibling repos | Turning a signed requirement into an OpenSpec change, implementing approved tasks, archiving | Write production code without an approved change |
+| Tester | `e2e/` | Test plans from spec scenarios, Playwright tests, fixing locators | Weaken, delete or skip an assertion to make a test pass |
+| Reviewer / Tech lead | Approvals | Traceability reports | Approve anything on anyone's behalf |
+
+Talk to the team in **Thai**. Write specs, code, commit messages and tests in **English**. Requirements and the client source stay in Thai; quote them, don't translate them in place.
+
+## 2. Gates
+
+| Gate | Met when |
+| --- | --- |
+| **G0 Brief ready** | `discovery/product-brief.md` is v1.0 or later and every point cites the source |
+| **G1 Requirement ready** | `review.md` ends with `Status: READY` **and** section 8 of `requirement.md` has a BA/SA name and date |
+| **G2 Spec approved** | The change has `summary.th.md` in step with its specs, and `proposal.md` has `Approved-by:` filled in by a person (SA + tech lead) |
+| **G3 Built** | Every box in `tasks.md` is ticked, `npm test` passes in the API, `npm run build` passes in the web app |
+| **G4 Verified** | Every AC has at least one passing Playwright test tagged with it |
+| **G5 Archived** | `openspec archive` has merged the delta into `openspec/specs/`, and `docs/traceability.md` and `requirements/README.md` are updated |
+
+Do not start a step before the previous gate is met. If asked to skip ahead, say which gate is missing.
+
+## 3. Hard rules
+
+1. **The client source is never edited.** New or changed answers are a new round in the intake form, exported again with the skill's script.
+2. **Everything cites a source.** Brief and requirement lines cite intake ids (`B2`, `R6-Q3`); spec scenarios cite `Source: REQ-xxx AC-n`; tests are tagged `@REQ-xxx @AC-n`; code comments and migrations name the REQ where a rule is implemented. A conclusion the team drew is labelled *(สรุปของทีม)* until someone confirms it.
+3. **Never fill a gap.** A missing number, limit, wording or behaviour becomes a question. Offer options; never choose for the client.
+4. **Signed requirements are frozen.** After G1, `requirement.md` changes only through a new review round the BA asked for. Add a deny rule for it in `.claude/settings.json` when it is signed.
+5. **No code without a spec.** Code changes need an OpenSpec change that cites a signed requirement and has passed G2. A typo fix or dependency bump is the only exception, and the commit message says so.
+6. **Tenant isolation is not optional.** Every table that holds organisation data has a row-level security policy, and the API connects as a role without BYPASSRLS. Each change that adds such a table has a test proving one organisation cannot read another's rows.
+7. **Respect module boundaries in the API.** A module imports only `src/shared`, itself and other modules' `contracts.ts`; cross-module effects go through events. The architecture test enforces this; never weaken it.
+8. **Additive migrations first.** Add in one release, remove in a later one.
+9. **Ask before anything destructive:** `prisma migrate reset`, dropping data, force-push, deleting files outside the current change.
+10. **No secrets in files.** Use `.env` (git-ignored).
+
+## 4. Tools
+
+- Intake rounds: `/ai-delivery-kit:client-intake` (form, rounds, verbatim export)
+- OpenSpec 1.13: `openspec list`, `openspec show <change>`, `openspec validate --all --strict`, `openspec archive <change>`; slash commands installed by `openspec init`
+- Every change also has `summary.th.md`, the spec in plain Thai for the BA/SA. The English spec is what developers build from; if the two disagree, that is a defect to fix before approval, not a choice
+- Requirement review: written by Claude in `requirements/REQ-xxx-*/review.md`, one section per round, ending `Status: READY` or `Status: NEEDS-INFO`. Review questions go into the intake form as a new round so the answers land in the source.
+
+## 5. How to verify your own work
+
+- Specs: `openspec validate --all --strict`
+- API (once it exists): `npm test`, `npm run typecheck` in `../ticket-workload-api`
+- Web (once it exists): `npm run build` in `../ticket-workload-web`
+- E2E: `npx playwright test --grep @REQ-xxx` in `e2e/`
+
+Report what you ran and what passed. If something could not be run, say so.
+
+## 6. Definition of done for a requirement
+
+- G1–G5 met
+- `docs/traceability.md` row complete with no gaps
+- A short summary in Thai for the BA: what changed, what to test by hand, anything deferred

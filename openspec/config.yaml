@@ -1,0 +1,51 @@
+schema: spec-driven
+
+context: |
+  Product: ticket-workload, a multi-tenant web service. Organisations sign up on their own, run projects,
+  open Tasks that fan out into one Ticket per assignee, approve work across teams, and get warned before
+  someone is overloaded. One account (one email, one password) can belong to several organisations and
+  must choose one after login. Full picture: discovery/product-brief.md.
+
+  Code lives in sibling repositories (open Claude Code with: claude --add-dir ../ticket-workload-api ../ticket-workload-web):
+    ../ticket-workload-api  Node.js 22, Hapi 21, Prisma 6, PostgreSQL 16. Modular monolith with feature modules
+                            under src/modules/. A module imports only src/shared, itself and other modules'
+                            contracts.ts; cross-module effects go through outbox events. Tenant isolation:
+                            row-level security, API connects as a role without BYPASSRLS.
+                            Unit tests: node:test, pure domain functions in src/modules/*/domain.
+    ../ticket-workload-web  Angular 20, standalone components, signals. data-testid on testable elements.
+                            UI text in Thai and English (no hard-coded strings).
+    ./e2e                   Playwright tests, tagged @REQ-xxx and @AC-n.
+
+  Requirements are in Thai under requirements/REQ-xxx-*/ and cite the client source discovery/intake-*.md
+  by question id (e.g. R6-Q3). Specs, code and tests are in English. Dates are stored in UTC.
+
+rules:
+  proposal:
+    - 'First line is "Source: REQ-xxx" linking to requirements/REQ-xxx-*/requirement.md; only cite a requirement whose review.md ends with "Status: READY" and whose section 8 is signed'
+    - List every business rule (BR-n) and acceptance criterion (AC-n) of the requirement and say which spec requirement covers it
+    - State what is out of scope, copied from the requirement
+    - 'End with an empty "Approved-by:" line; never fill it in yourself'
+    - 'Beside proposal.md, write summary.th.md: the same behaviour in plain Thai for the BA/SA, one table per spec requirement (case → result → AC), the out-of-scope list, the SA questions, and the tech proposals with their effect on users. Keep it in step with every edit of specs/ or design.md'
+  specs:
+    - 'Every scenario has a line "Source: REQ-xxx AC-n" (or "BR-n" when no AC exists)'
+    - Use GIVEN/WHEN/THEN bullets with observable results; no implementation details
+    - Use exact numbers and wording from the requirement; never invent limits, amounts or messages
+  design:
+    - Name the API module that owns each rule, the events between modules, and their payloads
+    - Say which tables hold organisation data and how row-level security covers them
+    - Migrations are additive (expand first)
+    - Say how concurrency and duplicate requests are handled when the change writes in more than one place
+    - Label any technical choice that the requirement does not dictate as a proposal for the tech lead
+  tasks:
+    - Group tasks by repository (ticket-workload-api, ticket-workload-web, e2e)
+    - 'Each new domain rule has a unit-test task named "[REQ-xxx][AC-n] ..."'
+    - Last tasks are the Playwright suite for the REQ and the traceability update
+
+operations:
+  apply:
+    guidance:
+      - 'Check that proposal.md has a filled "Approved-by:" line before writing any code; stop if it is empty'
+      - Run npm test in the API after each module change; the architecture test must stay green
+  archive:
+    guidance:
+      - Update docs/traceability.md and the status table in requirements/README.md

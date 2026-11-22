@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(openspec validate:*)",
+      "Bash(openspec list:*)",
+      "Bash(openspec show:*)",
+      "Bash(npm test)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run build)",
+      "Bash(npx playwright test:*)"
+    ],
+    "ask": [
+      "Bash(npx prisma migrate:*)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Edit(./discovery/intake-*.md)",
+      "Write(./discovery/intake-*.md)",
+      "Edit(./requirements/REQ-001-*/requirement.md)",
+      "Write(./requirements/REQ-001-*/requirement.md)",
+      "Bash(npx prisma migrate reset:*)",
+      "Bash(git push --force:*)",
+      "Read(./**/.env)"
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 // REQ-001: account sign-up, login and organisation creation with a trial
-// Plan: e2e/specs/req-001-account-org-signup.md · Spec change: openspec/changes/req-001-account-org-signup
+// Plan: e2e/specs/req-001-account-org-signup.md · Spec change: openspec/changes/archive/2026-11-23-req-001-account-org-signup
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts; LOGIN_FAILED is the client's own wording.
 import { expect, test, type Page } from '@playwright/test';

@@ -1,6 +1,6 @@
 # Test plan: REQ-001 account sign-up, login and organisation creation with a trial
 
-- Source: [requirement](../../requirements/REQ-001-org-signup/requirement.md) (signed) · spec change [`req-001-account-org-signup`](../../openspec/changes/req-001-account-org-signup/proposal.md) (approved)
+- Source: [requirement](../../requirements/REQ-001-org-signup/requirement.md) (signed) · spec change [`req-001-account-org-signup`](../../openspec/changes/archive/2026-11-23-req-001-account-org-signup/proposal.md) (approved)
 - Suite: `e2e/tests/req-001-account-org-signup.spec.ts`, every test tagged `@REQ-001 @AC-n`
 - Run: `npx playwright test --grep @REQ-001` (starts the API on 3100 and the web app on 4300 if they are not running)
 - Data: each test creates its own accounts and organisations through the API, with a run id in emails and names

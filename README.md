@@ -2,14 +2,15 @@
 
 บริการเว็บแบบหลายองค์กร ใช้เปิด Task และ Ticket รายโปรเจกต์ Assign ข้ามทีมได้โดยมีขั้นอนุมัติ เก็บประวัติทุกขั้น และเตือนเมื่อพนักงานงานล้น รายละเอียดอยู่ใน [product brief](discovery/product-brief.md)
 
-โปรเจกต์นี้เริ่มจากแนวคิด ยังไม่มีโค้ด งานแต่ละชิ้นเดินตามลำดับนี้
+โปรเจกต์นี้เริ่มจากแนวคิด แล้วทำทีละ requirement ทุกชิ้นเดินตามลำดับนี้
 
 ```
 discovery/     ต้นฉบับจากลูกค้า → product brief → คำถามที่ยังเปิด     (G0)
 requirements/  แตก brief เป็น REQ ทีละเรื่อง → review → ลงนาม          (G1)
 openspec/      spec ของแต่ละ REQ → อนุมัติ                              (G2)
 api/, web/     โค้ด API และหน้าเว็บ                                     (G3)
-e2e/           Playwright ทุก AC                                        (G4)  ← REQ-001 ผ่านแล้ว รอ archive (G5)
+e2e/           Playwright ทุก AC                                        (G4)
+openspec/specs/ พฤติกรรมปัจจุบันของระบบ หลัง archive                     (G5)  ← REQ-001 เสร็จครบแล้ว
 ```
 กฎทำงานทั้งหมดอยู่ใน [CLAUDE.md](CLAUDE.md)
 

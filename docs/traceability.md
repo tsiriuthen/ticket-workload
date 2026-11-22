@@ -5,8 +5,8 @@ One section per requirement. "Result" records what was actually run; "not run" i
 ## REQ-001 account sign-up, login and organisation creation with a trial
 
 - Requirement: [REQ-001](../requirements/REQ-001-org-signup/requirement.md), signed by the BA on 2026-11-23 (G1)
-- Change: [`req-001-account-org-signup`](../openspec/changes/req-001-account-org-signup/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
-- Gate: **G4 verified**, waiting for `openspec archive` (G5)
+- Change: [`req-001-account-org-signup`](../openspec/changes/archive/2026-11-23-req-001-account-org-signup/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Gate: **G5 archived** on 2026-11-23. Current behaviour is in `openspec/specs/` (accounts, organizations, trial)
 
 Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" means `api` unit tests (`npm test`) or `web` unit tests; "db" means `api` database tests (`npm run test:db`); "e2e" means `e2e/tests/req-001-account-org-signup.spec.ts`.
 

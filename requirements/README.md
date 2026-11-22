@@ -14,7 +14,7 @@
 
 | ID | เรื่อง | สถานะ |
 | --- | --- | --- |
-| [REQ-001](REQ-001-org-signup/requirement.md) | สมัครบัญชี เข้าสู่ระบบ และสร้างองค์กรแบบ Trial | v4 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-001-account-org-signup`](../openspec/changes/req-001-account-org-signup/proposal.md) อนุมัติแล้ว 2026-11-23 · **G4 ผ่าน** (e2e 18/18) · รอ archive (G5) |
+| [REQ-001](REQ-001-org-signup/requirement.md) | สมัครบัญชี เข้าสู่ระบบ และสร้างองค์กรแบบ Trial | v4 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-001-account-org-signup`](../openspec/changes/archive/2026-11-23-req-001-account-org-signup/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
 | REQ-002 | Login + บทบาท | ยังไม่เริ่ม |
 | REQ-003 | OrgChart | ยังไม่เริ่ม |
 | REQ-004 | โปรเจกต์ | ยังไม่เริ่ม |

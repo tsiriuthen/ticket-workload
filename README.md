@@ -8,7 +8,7 @@
 discovery/     ต้นฉบับจากลูกค้า → product brief → คำถามที่ยังเปิด     (G0)
 requirements/  แตก brief เป็น REQ ทีละเรื่อง → review → ลงนาม          (G1)
 openspec/      spec ของแต่ละ REQ → อนุมัติ                              (G2)
-(repo แยก)     ../ticket-workload-api, ../ticket-workload-web           (G3)  ← REQ-001 อยู่ตรงนี้
+api/, web/     โค้ด API และหน้าเว็บ                                     (G3)  ← REQ-001 อยู่ตรงนี้
 e2e/           Playwright ทุก AC                                        (G4)
 ```
 กฎทำงานทั้งหมดอยู่ใน [CLAUDE.md](CLAUDE.md)
@@ -25,4 +25,19 @@ e2e/           Playwright ทุก AC                                        (G
 2. **ทุกข้อต้องอ้างที่มา** brief และ requirement ต้องชี้กลับไปที่รหัสคำถามในต้นฉบับได้ ข้อที่ทีมสรุปเองต้องติดป้ายว่าเป็นข้อสรุปของทีม
 3. **ห้ามเดา** ถ้าลูกค้าไม่ได้บอก ให้เพิ่มเป็นคำถามใน `open-questions.md` ห้ามคิดตัวเลขหรือกฎขึ้นมาเอง
 
-repo โค้ด (`ticket-workload-api`, `ticket-workload-web`) จะสร้างหลังจาก change แรกได้รับอนุมัติ
+ทุกอย่างอยู่ใน repo เดียว ได้แก่ เอกสาร, spec, โค้ดใน `api/` และ `web/` และ test ใน `e2e/` clone ครั้งเดียวก็ได้ครบ
+
+## เริ่มรันบนเครื่อง (API)
+```powershell
+# ครั้งแรก: สร้าง role ที่ไม่ใช่ superuser และฐานข้อมูล (ต้องใช้รหัสผ่าน postgres)
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -f "api/db/init.sql"
+cd api
+copy .env.example .env
+npm install
+npx prisma generate
+npm run db:migrate
+npm run db:seed
+npm test          # unit + architecture
+npm run test:db   # row-level security, lockout, concurrency
+npm run dev       # http://localhost:3100
+```

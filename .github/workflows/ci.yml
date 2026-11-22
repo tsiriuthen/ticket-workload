@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop, 'release/**']
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate OpenSpec specs and changes
+        run: npx --yes @fission-ai/openspec@1.13.2 validate --all --strict
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tw_app:tw_app@localhost:5432/ticket_workload?schema=public
+      JWT_SECRET: ci-secret-0123456789abcdef-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit and architecture tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Create the application role and database (no BYPASSRLS)
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -f db/init.sql
+      - name: Migrate and seed
+        run: npx prisma migrate deploy && node --experimental-strip-types prisma/seed.ts
+      - name: Database tests (row-level security, lockout, concurrency)
+        run: node --experimental-strip-types --test --test-concurrency=1 "src/db-tests/*.db-test.ts"

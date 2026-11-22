@@ -39,6 +39,8 @@ This is the first change, so all three capabilities are new and the API and web 
 | AC-1 … AC-18 | one scenario each, marked `Source: REQ-001 AC-n` |
 
 ## Impact
+> Amended after approval (2026-11-23, tech lead): the API and web app are folders `api/` and `web/` in this repository, not separate repositories (design.md, I1). Behaviour is unchanged.
+
 - **ticket-workload-api (new repository)**
   - modules `accounts`, `organizations` and `subscriptions`
   - first migrations with row-level security

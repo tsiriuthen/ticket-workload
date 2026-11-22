@@ -1,17 +1,19 @@
 # ticket-workload delivery: working rules for Claude
 
-This repository is where ticket-workload features are discovered, specified and verified with AI help. It holds the client source, the product brief, requirements, OpenSpec specs and the Playwright suite. Code lives in two sibling repositories, created when the first change is approved (G2).
+This repository holds everything for ticket-workload in one place, so one clone is enough: the client source, the product brief, requirements, OpenSpec specs, the code and the Playwright suite. Start Claude Code at the repository root.
 
 ```
-D:\CorpT\
-  ticket-workload/        <- start Claude Code here:  claude --add-dir ../ticket-workload-api ../ticket-workload-web
-    discovery/            client source (never edited), product brief, open questions
-    requirements/         REQ-xxx-*/requirement.md (Thai) + review.md
-    openspec/             specs = current behaviour, changes = work in progress (English)
-    e2e/                  Playwright tests tagged @REQ-xxx @AC-n (created with the first change)
-  ticket-workload-api/    Hapi modular monolith, Prisma, PostgreSQL with row-level security
-  ticket-workload-web/    Angular 20
+ticket-workload/
+  discovery/      client source (never edited), product brief, open questions
+  requirements/   REQ-xxx-*/requirement.md (Thai) + review.md
+  openspec/       specs = current behaviour, changes = work in progress (English)
+  api/            Hapi modular monolith, Prisma, PostgreSQL with row-level security
+  web/            Angular 20
+  e2e/            Playwright tests tagged @REQ-xxx @AC-n
+  .github/        CI for specs, api and web
 ```
+
+A requirement, its spec and its code can change in one commit, which keeps the trace from AC to code to test inside a single history.
 
 ## 1. Roles
 
@@ -19,7 +21,7 @@ D:\CorpT\
 | --- | --- | --- | --- |
 | Client | `discovery/intake-*.md` (their answers) | Running intake rounds with the `ai-delivery-kit:client-intake` skill | Edit, tidy or translate an answer |
 | BA / SA | `requirements/REQ-xxx-*/requirement.md` once signed | Drafting a requirement from the brief, reviewing it in rounds (`review.md`), turning answers into BR and AC | Sign, or change a signed requirement without a new review round the BA asked for |
-| Developer | `openspec/changes/*`, code in the sibling repos | Turning a signed requirement into an OpenSpec change, implementing approved tasks, archiving | Write production code without an approved change |
+| Developer | `openspec/changes/*`, code in `api/` and `web/` | Turning a signed requirement into an OpenSpec change, implementing approved tasks, archiving | Write production code without an approved change |
 | Tester | `e2e/` | Test plans from spec scenarios, Playwright tests, fixing locators | Weaken, delete or skip an assertion to make a test pass |
 | Reviewer / Tech lead | Approvals | Traceability reports | Approve anything on anyone's behalf |
 
@@ -61,8 +63,8 @@ Do not start a step before the previous gate is met. If asked to skip ahead, say
 ## 5. How to verify your own work
 
 - Specs: `openspec validate --all --strict`
-- API (once it exists): `npm test`, `npm run typecheck` in `../ticket-workload-api`
-- Web (once it exists): `npm run build` in `../ticket-workload-web`
+- API: `npm test` and `npm run typecheck` in `api/`; `npm run test:db` for row-level security, lockout and concurrency (needs the database from `api/db/init.sql`)
+- Web: `npm run build` in `web/`
 - E2E: `npx playwright test --grep @REQ-xxx` in `e2e/`
 
 Report what you ran and what passed. If something could not be run, say so.

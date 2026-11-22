@@ -1,0 +1,35 @@
+{
+  "name": "ticket-workload-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ticket-workload API: a modular monolith on Hapi with feature modules accounts, organizations and subscriptions",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env --experimental-strip-types --watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
+    "test:db": "node --env-file=.env --experimental-strip-types --test --test-concurrency=1 \"src/db-tests/*.db-test.ts\"",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@hapi/hapi": "^21.4.0",
+    "@hapi/jwt": "^3.2.0",
+    "@node-rs/argon2": "^2.0.2",
+    "@prisma/client": "^6.19.0",
+    "hapi-pino": "^12.1.0",
+    "joi": "^17.13.3",
+    "libphonenumber-js": "^1.11.12",
+    "prisma": "^6.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3"
+  }
+}

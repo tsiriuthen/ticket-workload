@@ -1,0 +1,108 @@
+// One database, split by owning module. A module only reads and writes its own section.
+// Cross-module references (userId, organizationId, packageCode) are plain IDs, not foreign keys,
+// so any module can move to its own database later without untangling constraints.
+// Every timestamp is timestamptz stored in UTC (REQ-001, SA decision S1).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── module: accounts ───────────────────────────
+// One row per account across organisations, so no row-level security (design.md, Data).
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique // stored lower-case and trimmed
+  name              String
+  phone             String // E.164, e.g. +66812345678 (REQ-001 BR-3)
+  passwordHash      String // argon2id (REQ-001, design T2)
+  failedLoginCount  Int       @default(0) // REQ-001 BR-8
+  lockedUntil       DateTime? @db.Timestamptz(3) // REQ-001 BR-8
+  consentAcceptedAt DateTime  @db.Timestamptz(3) // REQ-001 BR-6
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+// ─────────────────────────── module: organizations ───────────────────────────
+// Row-level security on Organization and Membership (see migrations).
+
+enum OrgRole {
+  ORG_ADMIN // REQ-001 BR-13; other roles come with REQ-002/003
+}
+
+model Organization {
+  id          String       @id
+  name        String       @unique // trimmed at both ends, otherwise exact (REQ-001 BR-14, S2)
+  description String?
+  createdBy   String
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  memberships Membership[]
+}
+
+model Membership {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  role           OrgRole
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+// ─────────────────────────── module: subscriptions ───────────────────────────
+// Row-level security on Subscription. Package and TrialClaim are not organisation data.
+
+model Package {
+  code      String  @id
+  name      String
+  isSample  Boolean @default(false) // sample list until REQ-011 is signed (design T6)
+  sortOrder Int     @default(0)
+}
+
+model Subscription {
+  organizationId     String    @id
+  packageCode        String
+  trialEndsAt        DateTime? @db.Timestamptz(3) // null: no trial (REQ-001 BR-18)
+  packageEffectiveAt DateTime  @db.Timestamptz(3) // REQ-001 BR-17, BR-18
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// One row per account that has used its trial (REQ-001 BR-16). The primary key makes the claim race-safe.
+model TrialClaim {
+  userId         String   @id
+  organizationId String
+  claimedAt      DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// ─────────────────────────── shared: events ───────────────────────────
+// Transactional outbox and per-consumer idempotency (src/shared/events/event-bus.ts).
+
+model OutboxEvent {
+  id             String    @id @default(uuid())
+  organizationId String
+  type           String
+  aggregateId    String
+  payload        Json
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt    DateTime? @db.Timestamptz(3)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastError      String?
+
+  @@index([publishedAt, nextAttemptAt])
+}
+
+model ProcessedEvent {
+  eventId     String
+  consumer    String
+  processedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([eventId, consumer])
+}

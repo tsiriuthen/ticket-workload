@@ -6,15 +6,15 @@ context: |
   someone is overloaded. One account (one email, one password) can belong to several organisations and
   must choose one after login. Full picture: discovery/product-brief.md.
 
-  Code lives in sibling repositories (open Claude Code with: claude --add-dir ../ticket-workload-api ../ticket-workload-web):
-    ../ticket-workload-api  Node.js 22, Hapi 21, Prisma 6, PostgreSQL 16. Modular monolith with feature modules
-                            under src/modules/. A module imports only src/shared, itself and other modules'
-                            contracts.ts; cross-module effects go through outbox events. Tenant isolation:
-                            row-level security, API connects as a role without BYPASSRLS.
-                            Unit tests: node:test, pure domain functions in src/modules/*/domain.
-    ../ticket-workload-web  Angular 20, standalone components, signals. data-testid on testable elements.
-                            UI text in Thai and English (no hard-coded strings).
-    ./e2e                   Playwright tests, tagged @REQ-xxx and @AC-n.
+  Everything is in this one repository:
+    api/   Node.js 22, Hapi 21, Prisma 6, PostgreSQL 16. Modular monolith with feature modules under
+           src/modules/. A module imports only src/shared, itself and other modules' contracts.ts; cross-module
+           effects go through outbox events. Tenant isolation: row-level security, API connects as a role
+           without BYPASSRLS. Unit tests: node:test, pure domain functions in src/modules/*/domain;
+           database tests in src/db-tests.
+    web/   Angular 20, standalone components, signals. data-testid on testable elements.
+           UI text in Thai and English (no hard-coded strings).
+    e2e/   Playwright tests, tagged @REQ-xxx and @AC-n.
 
   Requirements are in Thai under requirements/REQ-xxx-*/ and cite the client source discovery/intake-*.md
   by question id (e.g. R6-Q3). Specs, code and tests are in English. Dates are stored in UTC.
@@ -37,7 +37,7 @@ rules:
     - Say how concurrency and duplicate requests are handled when the change writes in more than one place
     - Label any technical choice that the requirement does not dictate as a proposal for the tech lead
   tasks:
-    - Group tasks by repository (ticket-workload-api, ticket-workload-web, e2e)
+    - Group tasks by folder (api, web, e2e)
     - 'Each new domain rule has a unit-test task named "[REQ-xxx][AC-n] ..."'
     - Last tasks are the Playwright suite for the REQ and the traceability update
 

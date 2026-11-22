@@ -5,13 +5,15 @@ Choices marked **(proposal)** are not dictated by the requirement. The tech lead
 **G2 review, 2026-11-23:** the tech lead accepted every proposal (T1–T7), and the SA answered both open questions (see the end of this file).
 
 ## Repositories
-This is the first change, so both code repositories start here.
+> **Changed after G2 (2026-11-23, tech lead):** everything lives in one repository so a single clone is enough. The API is in `api/` and the web app in `web/`. Wherever this file, the proposal or the tasks say "ticket-workload-api" or "ticket-workload-web", read `api/` or `web/`. This does not change any behaviour in the specs.
 
-**ticket-workload-api**
+This is the first change, so both code folders start here.
+
+**api/** (was ticket-workload-api)
 - Skeleton follows `gighub-api`: Hapi 21, Prisma 6, node:test, the architecture test and outbox events.
 - **(proposal)** Copy that skeleton rather than start empty.
 
-**ticket-workload-web**
+**web/** (was ticket-workload-web)
 - Skeleton follows `gighub-web`: Angular 20, standalone components and signals.
 - **(proposal)** Use `@angular/localize` or a JSON translation file for Thai and English. Either way, no hard-coded strings.
 
@@ -66,6 +68,16 @@ This is the first change, so both code repositories start here.
 ## Sample packages until REQ-011
 - **(proposal)** Seed three sample packages (`sample-small`, `sample-medium`, `sample-large`) with no limits enforced. Mark them as sample data in the seed and on screen in non-production environments.
 - REQ-011 will replace them with the real list. This is the team inference that the BA accepted at sign-off (requirement section 6).
+
+## Implementation notes (after G2, for the tech lead)
+| # | What changed from this design | Why | Effect on behaviour |
+| --- | --- | --- | --- |
+| I1 | One repository with `api/` and `web/` instead of three repositories | Tech lead request: one clone | None |
+| I2 | The "trial used" flag is a `TrialClaim` table owned by `subscriptions` (primary key `userId`), not `users.trial_used_at` | A module must not write another module's table (CLAUDE.md rule 7). The primary key settles the race just as the conditional update would | None: one trial per account, race-safe |
+| I3 | Argon2id comes from `@node-rs/argon2` | It ships prebuilt binaries, so it needs no install script. npm on this machine blocks install scripts | None |
+| I4 | While an account is locked, login answers with the same `LOGIN_FAILED` as a wrong password | REQ-001 gives no wording for the locked state. This reuses the only message the client gave | Open question for the BA: should a locked account have its own message? |
+| I5 | When the lock is set, the failure count starts again from 0 | Reading of "5 in a row" in BR-8 | After the 5 minutes, another 5 wrong passwords lock it again |
+| I6 | Emails are compared lower-case and trimmed | So the same mailbox cannot have two accounts (BR-1) | "A@x.co" and "a@x.co" are one account |
 
 ## Decisions at G2 review (2026-11-23)
 | # | Question | Decision |

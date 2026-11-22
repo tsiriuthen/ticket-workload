@@ -1,0 +1,459 @@
+<title>Client Intake Form</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column of question cards, grouped A–H, under a sticky progress bar */
+:root {
+  --bg: #f5f6f9;
+  --surface: #ffffff;
+  --fg: #1b2333;
+  --muted: #5d6779;
+  --line: #dde1ea;
+  --accent: #2c55c9;
+  --accent-soft: #e6ecfb;
+  --ok: #1c7a4a;
+  --ok-soft: #e3f3ea;
+  --warn: #9a6200;
+  --warn-soft: #fbf0db;
+  --font-body: "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161f; --surface: #1a2030; --fg: #e5e9f2; --muted: #9aa4b8; --line: #2c3447;
+    --accent: #8aa8ff; --accent-soft: #24304f; --ok: #6fd39d; --ok-soft: #173326;
+    --warn: #f0bd5e; --warn-soft: #3a2d14; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161f; --surface: #1a2030; --fg: #e5e9f2; --muted: #9aa4b8; --line: #2c3447;
+  --accent: #8aa8ff; --accent-soft: #24304f; --ok: #6fd39d; --ok-soft: #173326;
+  --warn: #f0bd5e; --warn-soft: #3a2d14; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
+.bar h1 { font-size: 16px; font-weight: 700; margin: 0; flex: 1 1 auto; }
+.meter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.track { width: 96px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.save { font-size: 13px; color: var(--muted); min-width: 9em; text-align: right; }
+.save.err { color: var(--warn); }
+
+header.intro { padding-block: 28px 8px; }
+header.intro p { margin: 0 0 8px; color: var(--muted); max-width: 62ch; }
+header.intro strong { color: var(--fg); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+section.group { padding-block: 20px 4px; }
+section.group > h2 { font-size: 18px; margin: 0 0 12px; display: flex; gap: 10px; align-items: baseline; text-wrap: balance; }
+section.group > h2 .code { font-family: var(--font-mono); font-size: 14px; color: var(--accent); }
+
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; display: grid; gap: 8px; }
+.q.answered { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.q.unknown { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.q-head { display: flex; gap: 10px; align-items: flex-start; }
+.q-id { font-family: var(--font-mono); font-size: 13px; color: var(--muted); padding-top: 2px; min-width: 2.2em; white-space: nowrap; }
+.q label { font-weight: 600; flex: 1; min-width: 0; }
+.q .hint { color: var(--muted); font-size: 13px; margin: -2px 0 0 calc(2.2em + 10px); white-space: pre-line; }
+textarea { width: 100%; min-height: 76px; resize: vertical; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea:disabled { opacity: .55; }
+.q-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.req { background: var(--accent-soft); color: var(--accent); }
+.pill.done { background: var(--ok-soft); color: var(--ok); }
+.pill.unk { background: var(--warn-soft); color: var(--warn); }
+.pill.empty { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+
+button { font: inherit; font-size: 13px; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 6px 12px; }
+button:hover { border-color: var(--accent); }
+button.toggle[aria-pressed="true"] { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.filter[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.note { font-size: 13px; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+footer { padding-block: 24px 40px; color: var(--muted); font-size: 13px; }
+.hidden-q { display: none; }
+@media (prefers-reduced-motion: reduce) { .track i { transition: none; } }
+</style>
+
+<div class="bar">
+  <div class="wrap">
+    <h1>Client Intake</h1>
+    <div class="meter" title="ข้อจำเป็นที่ตอบแล้ว">
+      <span>จำเป็น <b id="reqCount">0/8</b></span>
+      <span class="track"><i id="reqBar"></i></span>
+    </div>
+    <div class="meter"><span>ทั้งหมด <b id="allCount">0/31</b></span></div>
+    <div class="save" id="save" aria-live="polite">กำลังโหลด…</div>
+  </div>
+</div>
+
+<main class="wrap">
+  <header class="intro">
+    <p>สมมติว่าเพิ่งประชุมกับลูกค้าเสร็จ ให้จดสิ่งที่ลูกค้าเล่าลงไปทีละข้อ <strong>ใช้ภาษาของลูกค้า ไม่ต้องเรียบเรียง</strong> ทยอยตอบได้ ระบบบันทึกให้อัตโนมัติ</p>
+    <p>ข้อไหนลูกค้ายังไม่ได้พูดถึง กด <strong>"ยังไม่รู้"</strong> ไว้ ข้อนั้นจะกลายเป็นคำถามที่ต้องถามลูกค้ากลับ</p>
+    <div class="legend">
+      <span class="pill req">จำเป็น</span><span class="pill done">ตอบแล้ว</span><span class="pill unk">ยังไม่รู้</span><span class="pill empty">ยังว่าง</span>
+    </div>
+    <div class="tools">
+      <button class="filter" id="fReq" aria-pressed="false" type="button">แสดงเฉพาะข้อจำเป็น</button>
+      <button class="filter" id="fOpen" aria-pressed="false" type="button">แสดงเฉพาะข้อที่ยังว่าง</button>
+      <button id="copyMd" type="button">คัดลอกเป็น Markdown</button>
+    </div>
+    <div class="note" id="localNote" hidden>ตอนนี้บันทึกไว้แค่ในเบราว์เซอร์นี้ Claude ยังอ่านคำตอบไม่ได้ ให้เปิดหน้านี้ใน claude.ai ตอนล็อกอินอยู่ หรือกด "คัดลอกเป็น Markdown" แล้ววางในแชต</div>
+  </header>
+  <div id="form"></div>
+  <footer>คำตอบทั้งหมดอยู่ในเอกสารเดียว Claude อ่านคำตอบไปทำ product brief และร่างคำถามที่จะถามลูกค้ากลับ โดยไม่แก้ข้อความที่คุณเขียน</footer>
+</main>
+
+<script>
+const GROUPS = [
+  ["R11", "REQ-002 รอบที่ 3", [
+    ["R11-Q1", false, "เชิญอีเมลที่มีคำเชิญค้างอยู่แล้ว (ยังไม่ตอบ และยังไม่หมดอายุ) จะเกิดอะไรขึ้น", "R10-Q5"],
+    ["R11-Q2", false, "ใครทำให้สมาชิก Inactive กลับมา Active ได้", "R10-Q6"],
+    ["R11-Q3", false, "หัวหน้าเชิญคนมาอยู่ใต้ตัวเอง (R10-Q1) ย้ายไปทำใน REQ-003 ใช่ไหม", "หัวหน้ามาจาก OrgChart ซึ่งจะมีใน REQ-003"],
+  ]],
+  ["R10","REQ-002 รอบที่ 2", [
+    ["R10-Q1", false, "สมาชิกทุกคนเป็นพนักงานโดยอัตโนมัติ หรือต้องเลือกให้", "หัวหน้างานมาจาก OrgChart แล้ว (R9-Q4) บทบาทที่เลือกให้ได้จึงเหลือ แอดมินองค์กร / ผู้บริหาร / พนักงาน\nก) ทุกคนเป็นพนักงานเสมอ แล้วเพิ่มแอดมินหรือผู้บริหารได้\nข) ต้องเลือกอย่างน้อยหนึ่งบทบาทจากสามแบบ เช่น ผู้บริหารที่ไม่ใช่พนักงานจะไม่ถูก Assign งาน"],
+    ["R10-Q2", false, "สมาชิก Inactive ทำอะไรไม่ได้บ้าง และทำให้กลับมา Active ได้ไหม", "R9-Q8 เช่น เลือกองค์กรนั้นไม่ได้ ไม่มีชื่อให้ Assign งาน แต่ชื่อยังอยู่ในประวัติงาน"],
+    ["R10-Q3", false, "ผู้บริหารให้หรือเอาบทบาทแอดมินออกได้ไหม", "R9-Q3 ถ้าได้ ผู้บริหารจะตั้งตัวเองเป็นแอดมิน หรือถอดแอดมินคนอื่นได้"],
+    ["R10-Q4", false, "ผู้บริหารยกเลิกคำเชิญได้ด้วยไหม", "R9-Q9 ตอบว่าแอดมินยกเลิกได้ แต่ผู้บริหารเชิญได้ด้วย (R9-Q2)"],
+    ["R10-Q5", false, "เชิญอีเมลที่เป็นสมาชิกอยู่แล้ว หรือที่มีคำเชิญค้างอยู่ จะเกิดอะไรขึ้น", "เช่น ปฏิเสธและแจ้งว่าเป็นสมาชิกแล้ว / มีคำเชิญค้างแล้ว หรือสร้างคำเชิญใหม่แทนคำเชิญเก่า"],
+    ["R10-Q6", false, "เชิญอีเมลของสมาชิกที่เป็น Inactive จะเกิดอะไรขึ้น", "เช่น ปฏิเสธแล้วให้ทำให้กลับมา Active แทน"],
+    ["R10-Q7", false, "แอดมินที่เป็น Inactive นับเป็น \"แอดมินที่เหลืออยู่\" ไหม", "R9-Q6 ผมเข้าใจว่าต้องเหลือแอดมินที่ Active อย่างน้อยหนึ่งคน"],
+    ["R10-Q8", false, "ยืนยันว่า \"3 วัน\" คือ 72 ชั่วโมงจากเวลาที่เชิญ", "R9-Q9"],
+  ]],
+  ["R9","REQ-002 เชิญสมาชิกและบทบาท รอบที่ 1", [
+    ["R9-Q1", false, "เชิญคนเข้าองค์กรด้วยวิธีไหนในรอบนี้ (ระบบยังส่งอีเมลไม่ได้ ดู R6-Q6)", "ก) แอดมินกรอกอีเมลคนที่จะเชิญ พอคนนั้นสมัครหรือเข้าสู่ระบบด้วยอีเมลนั้น ก็เห็นคำเชิญเอง ไม่มีการส่งอีเมล\nข) ระบบสร้างลิงก์หรือรหัสเชิญ แล้วแอดมินส่งให้เองทาง LINE หรือช่องทางอื่น\nค) แอดมินสร้างบัญชีให้เลย พร้อมรหัสผ่านชั่วคราว\nหรือแบบอื่น"],
+    ["R9-Q2", false, "ใครเชิญคนเข้าองค์กรได้บ้าง", "แอดมินองค์กรอย่างเดียว หรือผู้บริหารและหัวหน้างานเชิญได้ด้วย"],
+    ["R9-Q3", false, "เลือกบทบาทตอนเชิญใช่ไหม และใครเปลี่ยนบทบาทภายหลังได้", ""],
+    ["R9-Q4", false, "หัวหน้างานเป็นบทบาทที่แอดมินกำหนด หรือมาจากการเป็นหัวหน้าทีมใน OrgChart", "R2-Q10 บอกว่าหัวหน้าคุมได้ทีมเดียว \"เหมือน OrgChart\"\nถ้ามาจาก OrgChart การตั้งหัวหน้าจะไปอยู่ใน REQ-003"],
+    ["R9-Q5", false, "ผู้บริหารทำอะไรได้อีก นอกจากสร้างโปรเจกต์", "R3-Q5 \"เดี๋ยวคิดอีกที\" เช่น เห็น Dashboard ทั้งองค์กร อนุมัติงานแทนหัวหน้า จัดการสมาชิก หรือตอบว่า \"ไว้รอบหลัง\" ก็ได้"],
+    ["R9-Q6", false, "องค์กรมีแอดมินได้หลายคนไหม และต้องกันไม่ให้แอดมินคนสุดท้ายหายไปไหม", "ถ้าแอดมินคนเดียวเปลี่ยนบทบาทตัวเองหรือออกไป จะไม่มีใครจัดการองค์กรได้อีก"],
+    ["R9-Q7", false, "หนึ่งคนมีหลายบทบาทในองค์กรเดียวได้ไหม", "เช่น เป็นทั้งแอดมินและหัวหน้างาน"],
+    ["R9-Q8", false, "เอาสมาชิกออกจากองค์กรได้ไหม ใครทำได้ และข้อมูลของคนนั้นเป็นยังไง", "เช่น ประวัติงานยังอยู่แต่คนนั้นเข้าองค์กรไม่ได้แล้ว (เกี่ยวกับ PDPA, OQ-4)"],
+    ["R9-Q9", false, "คำเชิญหมดอายุไหม แอดมินยกเลิกได้ไหม และคนที่ถูกเชิญปฏิเสธได้ไหม", ""],
+    ["R9-Q10", false, "ยืนยันว่าขีดจำกัดจำนวนผู้ใช้ตามแพ็กเกจ (R5-Q7) ไปอยู่ใน REQ-011", ""],
+    ["R9-Q11", false, "ใครเห็นรายชื่อสมาชิกขององค์กรได้บ้าง และเห็นข้อมูลอะไร", "เช่น ทุกคนเห็นชื่อและบทบาท แต่มีแค่แอดมินที่เห็นอีเมลและเบอร์โทร"],
+    ["R9-Q12", false, "ยืนยันข้อสรุปของทีม 3 จุดใน REQ-002 ได้ไหม", "1) ความสำคัญสูง เพราะ REQ ถัดไปต้องมีสมาชิกหลายคน\n2) ผลสำเร็จ: แอดมินพาทีมเข้าองค์กรได้เอง และแต่ละคนมีบทบาทถูก\n3) AC-5 เปลี่ยนบทบาทแล้วมีผลเมื่อคนนั้นเลือกองค์กรครั้งถัดไป"],
+  ]],
+  ["R8","REQ-001 รอบที่ 4", [
+    ["R8-Q1", false, "คนหนึ่งใช้ Trial ได้ 1 องค์กร ถ้าสร้างองค์กรที่สอง จะเกิดอะไรขึ้น", "R7-Q5"],
+    ["R8-Q2", false, "\"ให้ Trial เป็นวันแถม\" หมายความว่าแบบไหน", "R7-Q4"],
+    ["R8-Q3", false, "ช่องเบอร์โทรที่รับเบอร์ต่างประเทศ ควรเป็นแบบไหน", "R7-Q1"],
+  ]],
+  ["R7","REQ-001 รอบที่ 3", [
+    ["R7-Q1", false, "เบอร์โทร: ไทยเท่านั้น หรือรับเบอร์ต่างประเทศด้วย", "R6-Q4 ตอบไว้ทั้งสองแบบ"],
+    ["R7-Q2", false, "ทุกช่องบังคับกรอก รวมคำอธิบายองค์กรด้วยใช่ไหม", "R6-Q4"],
+    ["R7-Q3", false, "สมัครบัญชีกับสร้างองค์กรอยู่ในขั้นเดียวกัน หรือแยกขั้น", "ก) ฟอร์มเดียว: กรอกข้อมูลตัวเองและองค์กร เลือกแพ็กเกจ แล้วได้ทั้งบัญชีและองค์กร\nข) สองขั้น: สมัครบัญชี (ชื่อ อีเมล รหัสผ่าน เบอร์โทร) แล้วค่อยสร้างองค์กร (ชื่อ คำอธิบาย แพ็กเกจ) หรือรอคำเชิญ\nR5-Q2 ฟังเหมือน ก) แต่ R6-Q3 ฟังเหมือน ข)"],
+    ["R7-Q4", false, "สร้างองค์กรแล้ว Trial 90 วันเริ่มทุกครั้ง และแพ็กเกจที่เลือกมีผลเมื่อ Trial หมด ใช่ไหม", "R6-Q3 + R6-Q11"],
+    ["R7-Q5", false, "คนหนึ่งสร้างองค์กรแบบ Trial ได้กี่องค์กร", "ถ้าไม่จำกัด จะสร้างองค์กรใหม่เพื่อต่อ Trial ไปเรื่อย ๆ ได้"],
+    ["R7-Q6", false, "การล็อกนับ 5 ครั้งติดกันต่อบัญชี และเริ่มนับใหม่เมื่อเข้าสำเร็จใช่ไหม", "R6-Q5"],
+    ["R7-Q7", false, "ให้ทีมแปลข้อความ error และหน้าจอเป็นภาษาอังกฤษเองได้ไหม", "R6-Q9 ตอบแค่เรื่องตัวสะกด"],
+    ["R7-Q8", false, "สัญลักษณ์ที่ใช้ในรหัสผ่านได้คือทุกสัญลักษณ์บนแป้นพิมพ์อังกฤษใช่ไหม และใช้ช่องว่างได้ไหม", "R6-Q12 เช่น ! @ # $ % ^ & * ( ) - _ = + [ ] { } ; : ' \" , . < > / ? ~"],
+  ]],
+  ["R6","REQ-001 รอบที่ 2", [
+    ["R6-Q1", false, "แยกเรื่องแพ็กเกจและสิทธิ์ตามแพ็กเกจออกเป็น REQ-011 ไหม", "ทีมแนะนำให้แยก REQ-001 จะได้เหลือแค่ สมัคร + Trial 90 วัน + นับถอยหลัง + หน้าเลือกแพ็กเกจแบบจำลอง\nถ้าไม่แยก ต้องตอบตอนนี้ว่าฟีเจอร์ไหนฟรี แต่ละแพ็กเกจชื่ออะไร ราคาเท่าไหร่ จำกัดอะไร"],
+    ["R6-Q2", false, "อีเมลเดียวหลายองค์กร (R5-Q8) ใช้บัญชีแบบไหน", "ก) บัญชีเดียว รหัสผ่านเดียว เข้าสู่ระบบแล้วเลือกหรือสลับองค์กร\nข) แยกบัญชีตามองค์กร รหัสผ่านไม่เกี่ยวกัน เลือกองค์กรก่อนเข้าสู่ระบบ"],
+    ["R6-Q3", false, "คนที่มีบัญชีอยู่แล้ว ถ้าสมัครองค์กรใหม่ด้วยอีเมลเดิม ต้องใช้รหัสผ่านเดิมไหม", ""],
+    ["R6-Q4", false, "ช่องไหนบังคับกรอก และเบอร์โทรใช้รูปแบบไหน", "R5-Q2 ชื่อองค์กร คำอธิบาย ชื่อผู้สมัคร อีเมล รหัสผ่าน เบอร์โทร · เบอร์ไทยเท่านั้น หรือรับเบอร์ต่างประเทศด้วย"],
+    ["R6-Q5", false, "ใส่รหัสผ่านผิดหลายครั้งต้องล็อกไหม", "R5-Q4 ยังไม่ได้ตอบส่วนนี้ ถ้าล็อก ล็อกกี่ครั้ง นานเท่าไหร่"],
+    ["R6-Q6", false, "ถ้าลืมรหัสผ่าน จะกลับเข้าระบบยังไง", "R5-Q9 ไม่มีลืมรหัสผ่าน เช่น ให้แอดมินองค์กรตั้งรหัสใหม่ให้ แล้วถ้าแอดมินลืมเองล่ะ"],
+    ["R6-Q7", false, "ใครเขียนนโยบายความเป็นส่วนตัวและเงื่อนไขการใช้งาน ใช้ข้อความตัวอย่างไปก่อนได้ไหม และเป็นช่องติ๊กบังคับใช่ไหม", "R5-Q11"],
+    ["R6-Q8", false, "ชื่อองค์กรที่ต่างกันแค่ตัวพิมพ์เล็กใหญ่หรือช่องว่าง นับว่าซ้ำไหม", "R5-Q10 เช่น \"ABC Co\" กับ \"abc  co\""],
+    ["R6-Q9", false, "ใช้คำว่า \"อีเมล\" ตามราชบัณฑิตได้ไหม และให้ทีมแปลข้อความ error เป็นภาษาอังกฤษเองได้ไหม", "R5-Q4 เขียนว่า \"อีเมลล์\""],
+    ["R6-Q10", false, "ยืนยันข้อสรุปของทีม 5 จุดใน REQ-001 ได้ไหม", "1) ความสำคัญสูง\n2) ผลสำเร็จ: สมัครเองได้โดยไม่ต้องให้ทีมช่วย\n3) การเพิ่มผู้ใช้และบทบาทย้ายไป REQ-002/003\n4) นับ Trial 90 วันจากวันสมัคร\n5) ไม่เก็บรหัสผ่านเป็นข้อความที่อ่านได้"],
+    ["R6-Q11", false, "ระหว่าง Trial ถ้าแอดมินเลือกแพ็กเกจแล้วกดยืนยัน จะเกิดอะไรขึ้น", "เช่น จบ Trial แล้วเปลี่ยนเป็นแพ็กเกจนั้นทันที หรือรอให้ Trial หมดก่อน"],
+    ["R6-Q12", false, "\"ภาษาอังกฤษเท่านั้น\" ในรหัสผ่านหมายถึงอะไร", "ก) ห้ามมีตัวอักษรไทย\nข) ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และสัญลักษณ์บนแป้นพิมพ์อังกฤษ"],
+  ]],
+  ["R5","REQ-001 สมัครใช้งานและ Free Trial", [
+    ["R5-Q1", false, "คนที่สมัครเป็นแอดมินองค์กรคนแรกโดยอัตโนมัติใช่ไหม", "R1-Q3 บอกว่าทุกองค์กรมีแอดมิน แต่ไม่ได้บอกว่าคนแรกมาจากไหน"],
+    ["R5-Q2", false, "ตอนสมัครต้องกรอกอะไรบ้าง", "เช่น ชื่อองค์กร ชื่อผู้สมัคร อีเมล รหัสผ่าน เบอร์โทร ประเภทธุรกิจ ขนาดองค์กร"],
+    ["R5-Q3", false, "ต้องยืนยันอีเมลก่อนใช้งานไหม ถ้าต้อง อีเมลยืนยันได้รับยกเว้นจาก D6 ใช่ไหม", "D6 บอกว่าแจ้งเตือนผ่านเว็บอย่างเดียว แต่การยืนยันอีเมลต้องส่งอีเมล"],
+    ["R5-Q4", false, "กฎรหัสผ่าน และข้อความเมื่อเข้าสู่ระบบไม่สำเร็จ", "เช่น อย่างน้อยกี่ตัว ต้องมีตัวเลขหรือสัญลักษณ์ไหม\nเข้าสู่ระบบผิดแล้วบอกแค่ว่า \"ไม่สำเร็จ\" (ไม่บอกว่าผิดที่อีเมลหรือรหัสผ่าน) ได้ไหม ผิดหลายครั้งต้องล็อกไหม"],
+    ["R5-Q5", false, "Free Trial นานกี่วัน", "R3-Q8 ตอบว่าไว้รอบหลัง แต่ REQ นี้ทดสอบไม่ได้ถ้าไม่มีตัวเลข"],
+    ["R5-Q6", false, "หมด Trial แล้วเกิดอะไรขึ้น", "เช่น ใช้ต่อไม่ได้เลย, ดูได้อย่างเดียว, ใช้ต่อได้แต่มีแถบเตือน"],
+    ["R5-Q7", false, "การเก็บเงินแบบจำลองต้องมีอะไรบ้าง", "เช่น หน้าเลือกแพ็กเกจ ชื่อและราคาแพ็กเกจ จำกัดจำนวนผู้ใช้หรือโปรเจกต์ตามแพ็กเกจไหม และกดยืนยันแล้วเกิดอะไรขึ้น"],
+    ["R5-Q8", false, "อีเมลเดียวกันอยู่ได้หลายองค์กรไหม", "เช่น ที่ปรึกษาที่ทำงานให้หลายบริษัท"],
+    ["R5-Q9", false, "ต้องมีลืมรหัสผ่านในรอบนี้ไหม", "ถ้ามี ต้องส่งอีเมลเหมือน R5-Q3"],
+    ["R5-Q10", false, "ชื่อองค์กรซ้ำกับองค์กรอื่นได้ไหม", ""],
+    ["R5-Q11", false, "ตอนสมัครต้องให้ยอมรับนโยบายความเป็นส่วนตัวหรือเงื่อนไขการใช้งานไหม", "F3 PDPA, OQ-4"],
+    ["R5-Q12", false, "ยืนยันข้อสรุปของทีม 4 จุดใน REQ-001 ได้ไหม", "1) ความสำคัญสูง เพราะทุก REQ ต้องมีองค์กรก่อน\n2) ผลสำเร็จ: สมัครเองได้โดยไม่ต้องให้ทีมช่วย\n3) AC-3 ข้อความ error ไม่บอกว่าผิดที่ไหน\n4) การเพิ่มผู้ใช้และบทบาทย้ายไป REQ-002/003"],
+  ]],
+  ["R4","คำถามกลับถึงลูกค้า รอบที่ 4", [
+    ["R4-Q1", false, "พนักงานต้องกด Acknowledge แยกอีกครั้งหลังหัวหน้าอนุมัติไหม", "R1-Q4 กับ R3-Q1 (ข) ขัดกัน"],
+    ["R4-Q2", false, "เกณฑ์ \"งานล้น\" (จำนวนวันที่มีงานค้าง = ชั่วโมงประเมินที่ค้าง ÷ ชั่วโมงทำงานต่อวัน) ควรเป็นแบบไหน", "R1-Q9, R3-Q2"],
+    ["R4-Q3", false, "ตอนคำนวณงานล้น นับ Ticket สถานะไหนบ้าง", ""],
+  ]],
+  ["R3","คำถามกลับถึงลูกค้า รอบที่ 3", [
+    ["R3-Q1", false, "ลำดับขั้นของ Ticket หนึ่งใบเป็นแบบไหน", "ก) เปิด → หัวหน้าอนุมัติ → Acknowledge + ประเมินเวลา → Requester อนุมัติเวลา → ทำงาน\nข) เปิด → ประเมินเวลา → Requester อนุมัติเวลา → หัวหน้าอนุมัติ (หัวหน้าเห็นชั่วโมงก่อนตัดสินใจ) → ทำงาน\nหรือแบบอื่น"],
+    ["R3-Q2", false, "\"Estimated Time\" คือจำนวนชั่วโมงที่ใช้ทำ หรือวันที่คาดว่าจะเสร็จ", "จะคำนวณงานล้นได้ต้องมีทั้งสองอย่าง เช่น 12 ชั่วโมง เสร็จภายใน 3 วันทำงาน = 4 ชั่วโมงต่อวัน แล้วเทียบกับชั่วโมงทำงานต่อวันของคนนั้น ใช้วิธีนี้ได้ไหม"],
+    ["R3-Q3", false, "ถ้า Requester ไม่อนุมัติเวลาที่ประเมิน ระหว่างคุยกัน Ticket อยู่สถานะไหน และผู้รับงานแก้ตัวเลขแล้วส่งให้อนุมัติใหม่ได้ใช่ไหม", "R2-Q6"],
+    ["R3-Q4", false, "ตอนโอนงานให้คนอื่น ถ้าคนใหม่อยู่ต่างทีม ต้องให้หัวหน้าของคนนั้นอนุมัติไหม และคนใหม่ต้องประเมินเวลาใหม่ไหม", "R2-Q9"],
+    ["R3-Q5", false, "\"Role บริหาร\" เป็นบทบาทแยกจากแอดมินองค์กรใช่ไหม ทำอะไรได้อีกบ้าง", "R2-Q11 และ Project Owner / Project Manager / ตำแหน่งในโปรเจกต์ มีสิทธิ์ทำอะไรกับ Ticket ของโปรเจกต์นั้นไหม หรือเป็นแค่ข้อมูล"],
+    ["R3-Q6", false, "OrgChart มีหลายชั้นไหม และหัวหน้าชั้นบนเห็น Dashboard ของทีมที่อยู่ใต้ลงไปไหม", "R2-Q10 เช่น ฝ่าย > แผนก > ทีม"],
+    ["R3-Q7", false, "Archive ทำที่ระดับ Task หรือ Ticket", "R2-Q12 ถ้าเป็น Task ต้องรอทุก Ticket เป็น Done หรือ Cancel ก่อนใช่ไหม"],
+    ["R3-Q8", false, "Free Trial นานเท่าไหร่ และหมดแล้วเกิดอะไรขึ้น", "R2-Q13 ตอบว่า \"ไว้รอบหลัง\" ได้ ถ้ายังไม่อยากตัดสินใจ"],
+    ["R3-Q9", false, "ถ้าองค์กรเลิกใช้ หรือพนักงานลาออก ข้อมูลต้องทำยังไง", "เกี่ยวกับ PDPA (F3) ตอบว่า \"ไว้รอบหลัง\" ได้"],
+  ]],
+  ["R2","คำถามกลับถึงลูกค้า รอบที่ 2", [
+    ["R2-Q1", false, "สรุปกฎการอนุมัติแบบนี้ถูกไหม: \"ต้องให้หัวหน้าของผู้รับงานอนุมัติเสมอ ยกเว้นผู้เปิด Ticket เป็นหัวหน้าของผู้รับงานคนนั้นเอง\"", "R1-Q4 ถ้าพนักงานเปิด Ticket ให้เพื่อนร่วมทีมเดียวกัน ต้องอนุมัติไหม"],
+    ["R2-Q2", false, "ถ้า Ticket มีผู้รับงานหลายคนจากหลายทีม หัวหน้าแต่ละทีมอนุมัติเฉพาะลูกทีมตัวเองใช่ไหม", "R1-Q7 ถ้าหัวหน้าทีมหนึ่งไม่อนุมัติ คนอื่นยังทำงานต่อได้ไหม"],
+    ["R2-Q3", false, "ถ้ามีผู้รับงานหลายคน สถานะ Submit / Done / Recheck แยกรายคน หรือรวมทั้ง Ticket", "Ticket เป็น Done เมื่อทุกคนผ่านแล้วใช่ไหม"],
+    ["R2-Q4", false, "Ticket ที่ถูกหัวหน้าตีกลับ Requester ทำอะไรต่อได้บ้าง", "แก้แล้วส่งใหม่ เปลี่ยนผู้รับงาน หรือยกเลิก Ticket"],
+    ["R2-Q5", false, "ผู้รับงานปฏิเสธงานได้ไหม และ Requester ยกเลิก Ticket ได้ไหม ในขั้นไหนบ้าง", "R1-Q5 ตอนนี้มีแค่ re-notify"],
+    ["R2-Q6", false, "ใครกรอกชั่วโมงประเมิน และกรอกตอนไหน", "Requester ตอนเปิด หรือผู้รับงานตอน Acknowledge กรอกแยกรายคนไหม"],
+    ["R2-Q7", false, "Ticket มีวันเริ่มและวันครบกำหนดไหม", "R1-Q9 ต้องรู้ว่าชั่วโมงประเมินกระจายไปกี่วัน ถึงจะเทียบกับชั่วโมงทำงานต่อวันได้"],
+    ["R2-Q8", false, "ชั่วโมงทำงานต่อวันตั้งค่าที่ไหน", "ค่าเดียวทั้งองค์กร (เช่น 8 ชั่วโมง) หรือตั้งแยกรายคน"],
+    ["R2-Q9", false, "การขอคนมาช่วย (B2) คือการเพิ่มผู้รับงานเข้า Ticket เดิมใช่ไหม ใครเพิ่มได้", "Requester เท่านั้น หรือผู้รับงานที่ทำอยู่ขอเพิ่มได้ด้วย"],
+    ["R2-Q10", false, "พนักงานอยู่ได้หลายทีมไหม และหัวหน้าคุมได้หลายทีมไหม", ""],
+    ["R2-Q11", false, "ใครสร้างโปรเจกต์ได้ และโปรเจกต์ผูกกับทีมหรือใช้ร่วมกันทั้งองค์กร", "D1 พูดถึง \"เจ้าของโปรเจกต์\""],
+    ["R2-Q12", false, "Archive ทำโดยใคร ตอนไหน และเปิดดูหรือกู้คืนได้ไหม", "R1-Q14"],
+    ["R2-Q13", false, "องค์กรใหม่เริ่มใช้ยังไง สมัครเอง หรือเราเป็นคนสร้างให้", "R1-Q1 มีเรื่องเก็บเงินหรือแพ็กเกจในรอบนี้ไหม"],
+    ["R2-Q14", false, "สองภาษาหมายถึงเฉพาะหน้าจอระบบ ส่วนเนื้อหาที่ผู้ใช้พิมพ์ไม่ต้องแปลใช่ไหม", "แต่ละคนเลือกภาษาเองได้ไหม"],
+  ]],
+  ["R1","คำถามกลับถึงลูกค้า รอบที่ 1", [
+    ["R1-Q1", false, "ระบบนี้ใช้ในองค์กรเดียว หรือเป็นบริการที่หลายองค์กรสมัครใช้แยกกัน", "A1 บอกว่า \"รองรับทุกขนาดทุกประเภท\" ถ้าเป็นแบบหลายองค์กร ข้อมูลแต่ละองค์กรต้องแยกขาดจากกัน"],
+    ["R1-Q2", false, "องค์กรมีทีมหรือแผนกไหม หัวหน้าหนึ่งคนดูแลพนักงานกลุ่มไหน", "D5 พูดถึง \"พนักงานของตัวเอง\""],
+    ["R1-Q3", false, "มีบทบาทผู้ดูแลระบบไหม ใครเพิ่มผู้ใช้ สร้างทีม และสร้างโปรเจกต์", "ตอนนี้มีแค่หัวหน้างานกับพนักงาน (C1)"],
+    ["R1-Q4", false, "ใครเปิด Ticket ได้บ้าง ถ้าหัวหน้าเปิดเอง ต้องอนุมัติอีกไหม", "พนักงานเปิด Ticket ได้ไหม"],
+    ["R1-Q5", false, "ถ้าหัวหน้าไม่อนุมัติ หรือพนักงานไม่รับงาน จะเกิดอะไรขึ้นต่อ", ""],
+    ["R1-Q6", false, "ใครตรวจงานที่ส่ง และถ้าไม่ผ่าน Ticket กลับไปที่ขั้นไหน", "D3 บอกว่า \"ถ้าผ่านก็ปิด Ticket\""],
+    ["R1-Q7", false, "Ticket หนึ่งใบมีผู้รับงานได้กี่คน และการ \"ขอคนมาช่วย\" ทำงานยังไง", "เป็น Ticket ย่อย หรือเพิ่มคนเข้า Ticket เดิม ต้องให้หัวหน้าของคนที่ถูกขออนุมัติไหม (B2)"],
+    ["R1-Q8", false, "ตอนปิดงาน ต้องกรอก \"วิธีแก้ปัญหา\" เป็นช่องแยกแทน Comment ใช่ไหม", "B2 บอกว่าตอนนี้พิมพ์ใน Comment แล้วติดตามยาก"],
+    ["R1-Q9", false, "\"งานล้น\" วัดจากอะไร", "เช่น จำนวน Ticket ที่ค้างอยู่ หรือชั่วโมงที่ประเมินไว้ ถ้าเป็นชั่วโมง Ticket ต้องมีช่องประเมินเวลา"],
+    ["R1-Q10", false, "ถ้าจะ Assign ให้คนที่งานล้นแล้ว ระบบควรเตือนหรือห้ามเลย", ""],
+    ["R1-Q11", false, "Dashboard ต้องมีในเวอร์ชันแรกไหม และต่างจาก Report ที่อยู่นอกขอบเขตยังไง", "ผมเข้าใจว่า Dashboard คือหน้าจอในเว็บ ส่วน Report คือไฟล์ที่ export"],
+    ["R1-Q12", false, "Login ด้วยอะไร", "อีเมลกับรหัสผ่าน หรือบัญชีองค์กรแบบ SSO (Microsoft, Google)"],
+    ["R1-Q13", false, "แจ้งเตือนในเว็บต้องเกิดตอนไหนบ้าง", "เช่น ได้รับ Assign, ถูกขออนุมัติ, งานถูกตีกลับ"],
+    ["R1-Q14", false, "ประวัติของ Ticket ต้องเก็บนานแค่ไหน และลบได้ไหม", "เกี่ยวกับ F3 PDPA"],
+  ]],
+  ["A", "ลูกค้าและธุรกิจ", [
+    ["A1", true, "ลูกค้าเป็นใคร ทำธุรกิจอะไร ขนาดเท่าไหร่", "จำนวนสาขา จำนวนพนักงาน ลูกค้าของเขาเป็นใคร"],
+    ["A2", false, "ใครเป็นคนตัดสินใจหรืออนุมัติโปรเจกต์ และเราคุยกับใคร", "ชื่อหรือตำแหน่งก็พอ"],
+    ["A3", false, "ทำไมลูกค้าเริ่มโปรเจกต์นี้ตอนนี้", "มีเหตุการณ์อะไรที่ทำให้ต้องทำ"],
+  ]],
+  ["B", "ปัญหา", [
+    ["B1", true, "ปัญหาหลักคืออะไร ใครเดือดร้อน", ""],
+    ["B2", true, "ตอนนี้แก้ปัญหากันยังไง และวิธีนั้นไม่ดีตรงไหน", "Excel, LINE, กระดาษ, ระบบเดิม"],
+    ["B3", false, "ปัญหานี้ทำให้เสียอะไรบ้าง", "เวลา เงิน ลูกค้า ความผิดพลาด ถ้ามีตัวเลขยิ่งดี"],
+    ["B4", false, "ถ้าไม่ทำระบบนี้ จะเกิดอะไรขึ้น", ""],
+  ]],
+  ["C", "ผู้ใช้", [
+    ["C1", true, "ผู้ใช้มีกี่กลุ่ม แต่ละกลุ่มเป็นใคร", "เช่น เจ้าของ พนักงาน ลูกค้าปลายทาง แอดมิน"],
+    ["C2", false, "แต่ละกลุ่มมีประมาณกี่คน", ""],
+    ["C3", false, "ใช้งานผ่านอะไร และใช้ที่ไหน", "มือถือ คอมพิวเตอร์ แท็บเล็ต / ออฟฟิศ หน้างาน นอกสถานที่"],
+    ["C4", false, "ผู้ใช้คุ้นเคยกับเทคโนโลยีแค่ไหน", ""],
+  ]],
+  ["D", "สิ่งที่อยากได้", [
+    ["D1", true, "ระบบต้องทำอะไรได้บ้าง", "เขียนแบบที่ลูกค้าพูด เช่น \"อยากให้พนักงานกดจองได้เอง\""],
+    ["D2", true, "อะไรต้องมีในเวอร์ชันแรก อะไรมีก็ดี", "แยกเป็นสองรายการ"],
+    ["D3", false, "ขั้นตอนการทำงานหลักเป็นยังไง ตั้งแต่ต้นจนจบ", "เช่น สร้างคำขอ → อนุมัติ → แจ้งผล"],
+    ["D4", false, "มีกฎทางธุรกิจที่ระบบต้องบังคับไหม", "เช่น ยกเลิกได้ก่อน 24 ชั่วโมง ส่วนลดไม่เกิน 10%"],
+    ["D5", false, "ต้องมีรายงานหรือตัวเลขอะไรให้ดู และใครดู", ""],
+    ["D6", false, "ต้องแจ้งเตือนอะไร ถึงใคร ผ่านช่องทางไหน", "อีเมล LINE SMS"],
+  ]],
+  ["E", "ขอบเขต", [
+    ["E1", true, "อะไรที่ไม่ต้องทำแน่ๆ ในรอบนี้", ""],
+    ["E2", false, "มีระบบเดิมหรือข้อมูลเดิมที่ต้องเชื่อมหรือย้ายเข้ามาไหม", "บัญชี ERP payment Google Sheets"],
+  ]],
+  ["F", "ข้อจำกัด", [
+    ["F1", false, "งบประมาณ", ""],
+    ["F2", false, "กำหนดเวลา และมีวันที่ต้องเปิดใช้แน่นอนไหม", ""],
+    ["F3", false, "ความปลอดภัย กฎหมาย ข้อมูลส่วนบุคคล (PDPA)", ""],
+    ["F4", false, "ภาษาบนหน้าจอ", "ไทย อังกฤษ หรือทั้งสองภาษา"],
+    ["F5", false, "มีความชอบเรื่องเทคโนโลยีหรือที่ host ไหม หรือให้เราเสนอ", ""],
+  ]],
+  ["G", "ความสำเร็จ", [
+    ["G1", true, "ลูกค้าจะรู้ได้ยังไงว่าระบบนี้สำเร็จ", "เช่น ลดเวลาทำงานลงครึ่งหนึ่ง ไม่มีการจองซ้อนอีก"],
+    ["G2", false, "หลังเปิดใช้ ใครดูแลระบบต่อ", ""],
+  ]],
+  ["H", "บรรยากาศการประชุม (ถ้าอยากให้สมจริง)", [
+    ["H1", false, "มีอะไรที่ลูกค้าพูดไม่ชัด หรือคนในทีมลูกค้าเห็นไม่ตรงกันไหม", ""],
+    ["H2", false, "มีอะไรที่ลูกค้าย้ำเป็นพิเศษ หรือเคยมีปัญหากับเจ้าอื่นมาก่อน", ""],
+  ]],
+];
+const QUESTIONS = GROUPS.flatMap(([g, , qs]) => qs.map(([id, req, label, hint]) => ({ id, req, label, hint, g })));
+const REQ_TOTAL = QUESTIONS.filter(q => q.req).length;
+
+// state: { answers: {id: text}, unknown: {id: true} }
+let state = { answers: {}, unknown: {} };
+let db = null, docRef = null, dirty = false, writing = false, timer = null, filter = { req: false, open: false };
+const $ = s => document.querySelector(s);
+const LS = "client-intake-draft";
+
+function readLocal() { try { const v = JSON.parse(localStorage.getItem(LS) || "null"); if (v && v.answers) state = { answers: v.answers || {}, unknown: v.unknown || {} }; } catch (e) {} }
+function writeLocal() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+
+function build() {
+  const form = $("#form");
+  form.innerHTML = "";
+  for (const [g, title, qs] of GROUPS) {
+    const sec = document.createElement("section");
+    sec.className = "group"; sec.dataset.g = g;
+    const h = document.createElement("h2");
+    h.innerHTML = `<span class="code">${g}</span><span></span>`;
+    h.lastChild.textContent = title;
+    sec.appendChild(h);
+    for (const [id, req, label, hint] of qs) {
+      const card = document.createElement("div");
+      card.className = "q"; card.id = "card-" + id;
+      card.innerHTML = `
+        <div class="q-head"><span class="q-id">${id}</span><label for="t-${id}"></label>${req ? '<span class="pill req">จำเป็น</span>' : ""}</div>
+        ${hint ? '<div class="hint"></div>' : ""}
+        <textarea id="t-${id}" rows="3"></textarea>
+        <div class="q-foot"><span class="status pill empty">ยังว่าง</span><button type="button" class="toggle" id="u-${id}" aria-pressed="false">ยังไม่รู้ / ลูกค้ายังไม่ได้พูดถึง</button></div>`;
+      card.querySelector("label").textContent = label;
+      if (hint) card.querySelector(".hint").textContent = hint;
+      const ta = card.querySelector("textarea");
+      ta.addEventListener("input", () => { state.answers[id] = ta.value; if (ta.value.trim()) delete state.unknown[id]; paintCard(id); changed(); });
+      ta.addEventListener("blur", flushSoon);
+      card.querySelector(".toggle").addEventListener("click", () => {
+        if (state.unknown[id]) delete state.unknown[id]; else state.unknown[id] = true;
+        paintCard(id); changed(true);
+      });
+      sec.appendChild(card);
+    }
+    form.appendChild(sec);
+  }
+}
+
+function status(id) {
+  if ((state.answers[id] || "").trim()) return "done";
+  if (state.unknown[id]) return "unk";
+  return "empty";
+}
+function paintCard(id) {
+  const card = document.getElementById("card-" + id); if (!card) return;
+  const s = status(id);
+  const ta = card.querySelector("textarea");
+  if (document.activeElement !== ta && ta.value !== (state.answers[id] || "")) ta.value = state.answers[id] || "";
+  card.classList.toggle("answered", s === "done");
+  card.classList.toggle("unknown", s === "unk");
+  const pill = card.querySelector(".status");
+  pill.className = "status pill " + s;
+  pill.textContent = { done: "ตอบแล้ว", unk: "ยังไม่รู้", empty: "ยังว่าง" }[s];
+  const tg = card.querySelector(".toggle");
+  tg.setAttribute("aria-pressed", state.unknown[id] ? "true" : "false");
+  tg.hidden = s === "done";
+}
+function paintAll() {
+  QUESTIONS.forEach(q => paintCard(q.id));
+  const doneReq = QUESTIONS.filter(q => q.req && status(q.id) !== "empty").length;
+  const doneAll = QUESTIONS.filter(q => status(q.id) !== "empty").length;
+  $("#reqCount").textContent = `${doneReq}/${REQ_TOTAL}`;
+  $("#allCount").textContent = `${doneAll}/${QUESTIONS.length}`;
+  $("#reqBar").style.width = (doneReq / REQ_TOTAL * 100) + "%";
+  applyFilter();
+}
+function applyFilter() {
+  for (const q of QUESTIONS) {
+    const hide = (filter.req && !q.req) || (filter.open && status(q.id) !== "empty");
+    document.getElementById("card-" + q.id).classList.toggle("hidden-q", hide);
+  }
+  document.querySelectorAll("section.group").forEach(sec => {
+    sec.hidden = ![...sec.querySelectorAll(".q")].some(c => !c.classList.contains("hidden-q"));
+  });
+}
+
+function setSave(text, err) { const el = $("#save"); el.textContent = text; el.classList.toggle("err", !!err); }
+function changed(now) {
+  dirty = true; writeLocal(); paintAll();
+  setSave("ยังไม่ได้บันทึก…");
+  clearTimeout(timer); timer = setTimeout(flush, now ? 150 : 1200);
+}
+function flushSoon() { if (dirty) { clearTimeout(timer); timer = setTimeout(flush, 150); } }
+async function flush() {
+  if (!dirty) return;
+  if (!docRef) { dirty = false; setSave("บันทึกในเครื่องนี้แล้ว"); return; }
+  if (writing) { clearTimeout(timer); timer = setTimeout(flush, 400); return; }
+  writing = true; dirty = false; setSave("กำลังบันทึก…");
+  const answers = {}; for (const q of QUESTIONS) { const v = (state.answers[q.id] || ""); if (v.trim()) answers[q.id] = v; }
+  const unknown = {}; for (const k of Object.keys(state.unknown)) if (state.unknown[k] && !answers[k]) unknown[k] = true;
+  try {
+    await docRef.set({ answers, unknown, updatedAt: new Date().toISOString() });
+    setSave(dirty ? "ยังไม่ได้บันทึก…" : "บันทึกแล้ว");
+  } catch (e) {
+    dirty = true;
+    if (e && e.code === "invalid_argument") { setSave("คุณไม่มีสิทธิ์แก้หน้านี้", true); docRef = null; }
+    else { setSave("บันทึกไม่สำเร็จ จะลองใหม่", true); clearTimeout(timer); timer = setTimeout(flush, 3000 + Math.random() * 2000); }
+  } finally { writing = false; }
+}
+
+function toMarkdown() {
+  const lines = ["# Client intake (บันทึกจากการประชุมลูกค้า)", ""];
+  for (const [g, title, qs] of GROUPS) {
+    lines.push(`## ${g}. ${title}`, "");
+    for (const [id, req, label] of qs) {
+      const s = status(id);
+      const ans = s === "done" ? state.answers[id].trim() : s === "unk" ? "_ยังไม่รู้ / ลูกค้ายังไม่ได้พูดถึง_" : "_(ยังว่าง)_";
+      lines.push(`**${id}${req ? " ⭐" : ""} ${label}**`, "", ans, "");
+    }
+  }
+  return lines.join("\n");
+}
+$("#copyMd").addEventListener("click", () => {
+  const md = toMarkdown(), btn = $("#copyMd");
+  const done = ok => { btn.textContent = ok ? "คัดลอกแล้ว" : "คัดลอกไม่ได้ ใช้ข้อความที่เลือกไว้แทน"; setTimeout(() => btn.textContent = "คัดลอกเป็น Markdown", 2200); };
+  try {
+    navigator.clipboard.writeText(md).then(() => done(true), () => fallback());
+  } catch (e) { fallback(); }
+  function fallback() {
+    const ta = document.createElement("textarea"); ta.value = md; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px";
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.remove(); done(ok);
+  }
+});
+$("#fReq").addEventListener("click", e => { filter.req = !filter.req; e.currentTarget.setAttribute("aria-pressed", filter.req); applyFilter(); });
+$("#fOpen").addEventListener("click", e => { filter.open = !filter.open; e.currentTarget.setAttribute("aria-pressed", filter.open); applyFilter(); });
+window.addEventListener("beforeunload", () => { if (dirty) flush(); });
+
+// Boot
+readLocal();
+build();
+paintAll();
+setSave("กำลังเชื่อมต่อ…");
+
+(async () => {
+  let loadTimer = setTimeout(() => { setSave("ยังเชื่อมต่อไม่ได้ บันทึกในเครื่องไว้ก่อน", true); }, 10000);
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db) {
+    clearTimeout(loadTimer);
+    $("#localNote").hidden = false;
+    setSave("บันทึกในเครื่องนี้");
+    return;
+  }
+  docRef = db.doc("intake/answers");
+  let first = true;
+  docRef.onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(loadTimer);
+    const d = snap.exists ? snap.data() : null;
+    if (first && !snap.metadata.fromCache) {
+      first = false;
+      if (!d) {
+        // Empty store: push any local draft up once.
+        if (Object.keys(state.answers).length || Object.keys(state.unknown).length) { dirty = true; flush(); }
+        else setSave("พร้อมกรอก");
+        return;
+      }
+    }
+    if (d && !dirty && !writing && !snap.metadata.hasPendingWrites) {
+      state = { answers: { ...(d.answers || {}) }, unknown: { ...(d.unknown || {}) } };
+      writeLocal(); paintAll();
+      if (!snap.metadata.fromCache) setSave("บันทึกแล้ว");
+    }
+  }, err => {
+    clearTimeout(loadTimer);
+    setSave("เชื่อมต่อไม่ได้ บันทึกในเครื่องไว้ก่อน", true);
+    docRef = null;
+  });
+})();
+</script>

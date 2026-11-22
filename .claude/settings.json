@@ -18,6 +18,8 @@
       "Write(./discovery/intake-*.md)",
       "Edit(./requirements/REQ-001-*/requirement.md)",
       "Write(./requirements/REQ-001-*/requirement.md)",
+      "Edit(./requirements/REQ-002-*/requirement.md)",
+      "Write(./requirements/REQ-002-*/requirement.md)",
       "Bash(npx prisma migrate reset:*)",
       "Bash(git push --force:*)",
       "Read(./**/.env)"

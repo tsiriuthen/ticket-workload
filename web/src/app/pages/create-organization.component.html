@@ -1,0 +1,32 @@
+<section class="card narrow">
+  <h1>{{ i18n.t('create.title') }}</h1>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>{{ i18n.t('create.name') }} <input pInputText data-testid="org-name" formControlName="name" /></label>
+    @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-name">{{ e }}</p> }
+
+    <label>{{ i18n.t('create.code') }}
+      <input pInputText class="org-code-input" data-testid="org-code" formControlName="code" maxlength="5" autocapitalize="characters" />
+    </label>
+    <p class="hint">{{ i18n.t('create.codeHint') }}</p>
+    @if (fieldError('code'); as e) { <p class="field-error" data-testid="error-code">{{ e }}</p> }
+
+    <label>{{ i18n.t('create.description') }} <textarea data-testid="org-description" formControlName="description" rows="3"></textarea></label>
+
+    <fieldset class="packages">
+      <legend>{{ i18n.t('create.package') }}</legend>
+      @for (p of packages(); track p.code) {
+        <label>
+          <input type="radio" formControlName="packageCode" [value]="p.code" [attr.data-testid]="'package-' + p.code" />
+          <span>{{ p.name }}</span>
+          @if (p.isSample) { <span class="badge">{{ i18n.t('package.sample') }}</span> }
+        </label>
+      }
+    </fieldset>
+    @if (fieldError('packageCode'); as e) { <p class="field-error" data-testid="error-packageCode">{{ e }}</p> }
+
+    <p class="muted">{{ i18n.t('create.trialNote') }}</p>
+    <p class="muted">{{ i18n.t('create.noPayment') }}</p>
+    @if (formError()) { <p class="error" data-testid="form-error">{{ formError() }}</p> }
+    <button pButton type="submit" data-testid="org-submit" [disabled]="busy()">{{ i18n.t('create.submit') }}</button>
+  </form>
+</section>

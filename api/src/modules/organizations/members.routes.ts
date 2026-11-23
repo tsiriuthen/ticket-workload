@@ -5,6 +5,8 @@ import { claimsOf, requireActiveMember, requireManager, requireOrg } from '../..
 import { bindOrg, withOrg, withUser, type Tx } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { profilesOf, userIdByEmail } from '../accounts/contracts.ts';
+import { publish } from '../../shared/events/event-bus.ts';
+import { MEMBER_INACTIVATED, type MemberInactivatedV1 } from './contracts.ts';
 import { normaliseEmail } from './domain/email.ts';
 import { canBeInactive } from './domain/org-chart.ts';
 import { lockOrgTree, teamNodes } from './org-tree.ts';
@@ -60,6 +62,11 @@ async function changeMember(tx: Tx, organizationId: string, actorId: string, use
       ...placement,
     },
   });
+  if (statusChanged && after.status === 'INACTIVE') {
+    // REQ-004 BR-13: projects removes the member from every project position.
+    const payload: MemberInactivatedV1 = { organizationId, userId, actorUserId: actorId, at: new Date().toISOString() };
+    await publish(tx, { organizationId, type: MEMBER_INACTIVATED, aggregateId: userId, payload });
+  }
   return { userId, roles: { admin: updated.isAdmin, executive: updated.isExecutive }, status: updated.status };
 }
 

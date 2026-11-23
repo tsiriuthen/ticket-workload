@@ -1,0 +1,113 @@
+<a class="back-link" routerLink="/projects" data-testid="projects-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('projects.back') }}</a>
+
+@if (project(); as p) {
+  <div class="page-head">
+    <h1><span class="mono project-code" data-testid="detail-code">{{ p.code }}</span> {{ p.name }}</h1>
+    <p-tag [value]="i18n.t($any('status.' + p.status))" [severity]="severityOf(p.status)" data-testid="detail-status" />
+    @if (p.archived) { <p-tag severity="secondary" icon="pi pi-inbox" [value]="i18n.t('projects.archived')" data-testid="detail-archived" /> }
+  </div>
+
+  @if (error()) { <p class="error" data-testid="detail-error">{{ error() }}</p> }
+  @if (saved()) { <p class="notice" data-testid="detail-saved">{{ i18n.t('projects.saved') }}</p> }
+  @if (p.ownerMissing) {
+    <p class="warning-box" data-testid="detail-owner-missing"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ i18n.t('projects.ownerMissing') }}</p>
+  }
+
+  <div class="project-layout">
+    <section class="card">
+      <dl class="detail-list">
+        <dt>{{ i18n.t('projects.startDate') }}</dt><dd data-testid="detail-start">{{ p.startDate }}</dd>
+        <dt>{{ i18n.t('projects.description') }}</dt><dd>{{ p.description || '—' }}</dd>
+        <dt>{{ i18n.t('projects.createdBy') }}</dt><dd>{{ p.createdBy.name }} · {{ p.createdAt | date: 'mediumDate' }}</dd>
+      </dl>
+      @if (p.rights?.editDetails) {
+        <button pButton type="button" icon="pi pi-pencil" severity="secondary" [outlined]="true" data-testid="detail-edit" (click)="openEdit()">{{ i18n.t('projects.edit') }}</button>
+      }
+
+      @if (p.rights?.changeStatus || p.rights?.archive) {
+        <div class="status-actions" data-testid="status-actions">
+          @if (!p.archived) {
+            @for (a of actions; track a) {
+              @if (p.rights?.changeStatus) {
+                <button pButton type="button" size="small" severity="secondary" [outlined]="true" [attr.data-testid]="'action-' + a" (click)="status(a)">{{ i18n.t($any('action.' + a)) }}</button>
+              }
+            }
+            @if (p.status === 'CLOSED' && p.rights?.changeStatus) {
+              <button pButton type="button" size="small" severity="secondary" [outlined]="true" data-testid="action-REOPEN" (click)="status('REOPEN')">{{ i18n.t('action.REOPEN') }}</button>
+            }
+            @if (p.status === 'CLOSED' && p.rights?.archive) {
+              <button pButton type="button" size="small" severity="warn" [outlined]="true" icon="pi pi-inbox" data-testid="action-ARCHIVE" (click)="archive()">{{ i18n.t('action.ARCHIVE') }}</button>
+            }
+          } @else if (p.rights?.archive) {
+            <button pButton type="button" size="small" icon="pi pi-replay" data-testid="action-RESTORE" (click)="restore()">{{ i18n.t('action.RESTORE') }}</button>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <h2>{{ i18n.t('projects.positions') }}</h2>
+      <dl class="detail-list">
+        <dt>{{ i18n.t('projects.owner') }}</dt><dd data-testid="detail-owner">{{ p.owner?.name || '—' }}</dd>
+        <dt>{{ i18n.t('projects.managers') }}</dt><dd data-testid="detail-managers">{{ names(p.managers) }}</dd>
+        <dt>{{ i18n.t('projects.seniors') }}</dt><dd data-testid="detail-seniors">{{ names(p.seniors) }}</dd>
+      </dl>
+      <p class="hint">{{ i18n.t('projects.positionsNote') }}</p>
+      @if (p.rights?.editPositions) {
+        <button pButton type="button" icon="pi pi-users" severity="secondary" [outlined]="true" data-testid="detail-edit-positions" (click)="openPositions()">{{ i18n.t('projects.editPositions') }}</button>
+      }
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>{{ i18n.t('projects.history') }}</h2>
+    <ol class="history" data-testid="detail-history">
+      @for (h of history(); track $index) {
+        <li>
+          <span class="history-when">{{ h.at | date: 'medium' }}</span>
+          <span class="history-who">{{ h.actor?.name || i18n.t('history.system') }}</span>
+          <span class="history-what">{{ historyText(h) }}</span>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <p-dialog [visible]="editing()" (visibleChange)="$event || editing.set(false)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('projects.edit')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <form class="dialog-body" (ngSubmit)="saveEdit()" novalidate>
+      @if (error()) { <p class="error">{{ error() }}</p> }
+      <label>{{ i18n.t('projects.name') }} <input pInputText name="name" data-testid="edit-name" [(ngModel)]="draft.name" /></label>
+      @if (fieldError('name'); as e) { <p class="field-error">{{ e }}</p> }
+      <label>{{ i18n.t('projects.code') }} <input pInputText name="code" data-testid="edit-code" [(ngModel)]="draft.code" /></label>
+      <label>{{ i18n.t('projects.startDate') }} <input pInputText type="date" name="startDate" data-testid="edit-start" [(ngModel)]="draft.startDate" /></label>
+      <label>{{ i18n.t('projects.description') }} <textarea name="description" rows="3" data-testid="edit-description" [(ngModel)]="draft.description"></textarea></label>
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" (click)="editing.set(false)">{{ i18n.t('projects.cancel') }}</button>
+        <button pButton type="submit" data-testid="edit-save">{{ i18n.t('projects.save') }}</button>
+      </div>
+    </form>
+  </p-dialog>
+
+  <p-dialog [visible]="editingPositions()" (visibleChange)="$event || editingPositions.set(false)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('projects.editPositions')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <form class="dialog-body" (ngSubmit)="savePositions()" novalidate>
+      @if (error()) { <p class="error">{{ error() }}</p> }
+      <label>{{ i18n.t('projects.owner') }}
+        <p-select name="owner" data-testid="positions-owner" [options]="people()" optionLabel="label" optionValue="value"
+          [(ngModel)]="posDraft.owner" [placeholder]="i18n.t('projects.chooseOwner')" [filter]="true" appendTo="body" fluid />
+      </label>
+      <label>{{ i18n.t('projects.managers') }}
+        <p-multiselect name="managers" data-testid="positions-managers" [options]="people()" optionLabel="label" optionValue="value"
+          [(ngModel)]="posDraft.managers" [placeholder]="i18n.t('projects.choosePeople')" [filter]="true" display="chip" appendTo="body" fluid />
+      </label>
+      <label>{{ i18n.t('projects.seniors') }}
+        <p-multiselect name="seniors" data-testid="positions-seniors" [options]="people()" optionLabel="label" optionValue="value"
+          [(ngModel)]="posDraft.seniors" [placeholder]="i18n.t('projects.choosePeople')" [filter]="true" display="chip" appendTo="body" fluid />
+      </label>
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" (click)="editingPositions.set(false)">{{ i18n.t('projects.cancel') }}</button>
+        <button pButton type="submit" data-testid="positions-save">{{ i18n.t('projects.save') }}</button>
+      </div>
+    </form>
+  </p-dialog>
+}

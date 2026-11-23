@@ -30,8 +30,8 @@ async function signUp(label: string) {
   return { email, token: res.body.token as string, id: res.body.user.id as string };
 }
 
-async function createOrg(token: string, name: string, packageCode = 'sample-small') {
-  return call('POST', '/organizations', { name, packageCode }, token);
+async function createOrg(token: string, name: string, packageCode = 'sample-small', code = 'TST') {
+  return call('POST', '/organizations', { name, code, packageCode }, token);
 }
 
 test('[REQ-001][AC-6] signing up again with the same email is refused', async () => {
@@ -65,17 +65,30 @@ test('[REQ-001][AC-12][AC-13] first organisation gets the trial, the second does
   assert.equal(second.body.subscription.trialEndsAt, null);
 });
 
-test('[REQ-001][AC-14] exact duplicate name refused; case difference allowed; ends trimmed (S2)', async () => {
+test('[REQ-001][AC-14] the same name and code pair is refused; another code, name or case is allowed; ends trimmed (S2)', async () => {
   const a = await signUp('names');
-  assert.equal((await createOrg(a.token, `ABC Co ${run}`)).status, 201);
-  const dup = await createOrg(a.token, `ABC Co ${run}`);
+  assert.equal((await createOrg(a.token, `ABC Co ${run}`, 'sample-small', 'ABC')).status, 201);
+  const dup = await createOrg(a.token, `ABC Co ${run}`, 'sample-small', 'ABC');
   assert.equal(dup.status, 409);
-  assert.equal(dup.body.code, 'ORGANIZATION_NAME_TAKEN');
-  assert.equal((await createOrg(a.token, `  ABC Co ${run}  `)).status, 409);
-  const lower = await createOrg(a.token, `abc co ${run}`);
-  assert.equal(lower.status, 201);
+  assert.equal(dup.body.code, 'ORGANIZATION_NAME_CODE_TAKEN');
+  assert.equal((await createOrg(a.token, `  ABC Co ${run}  `, 'sample-small', 'abc')).status, 409);
+  assert.equal((await createOrg(a.token, `ABC Co ${run}`, 'sample-small', 'ABCD')).status, 201);
+  assert.equal((await createOrg(a.token, `XYZ Co ${run}`, 'sample-small', 'ABC')).status, 201);
+  assert.equal((await createOrg(a.token, `abc co ${run}`, 'sample-small', 'ABC')).status, 201);
   const trimmed = await createOrg(a.token, `  New Co ${run} `);
   assert.equal(trimmed.body.organization.name, `New Co ${run}`);
+});
+
+test('[REQ-001][AC-19] the organisation code is 3 to 5 English letters, stored in capitals', async () => {
+  const a = await signUp('orgcode');
+  for (const bad of ['ab1', 'AB', 'ABCDEF', '', 'ก ข ค']) {
+    const r = await createOrg(a.token, `Code Co ${bad} ${run}`, 'sample-small', bad);
+    assert.equal(r.status, 400, bad);
+    assert.ok(['INVALID_ORG_CODE', 'REQUIRED'].includes(r.body.details.fields.code), bad);
+  }
+  const ok = await createOrg(a.token, `Code Co ${run}`, 'sample-small', 'abc');
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.organization.code, 'ABC');
 });
 
 test('[REQ-001][AC-10] a member of two organisations chooses one and switches without logging in again', async () => {

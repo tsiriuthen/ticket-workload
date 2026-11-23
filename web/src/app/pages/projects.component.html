@@ -1,0 +1,75 @@
+<div class="page-head">
+  <h1>{{ i18n.t('projects.title') }} · {{ session.organization()?.organizationName }}</h1>
+  @if (canCreate()) {
+    <button pButton type="button" icon="pi pi-plus" data-testid="project-new" (click)="openCreate()">{{ i18n.t('projects.new') }}</button>
+  }
+</div>
+
+<section class="card">
+  <p-tabs [(value)]="tab">
+    <p-tablist>
+      <p-tab value="list" data-testid="tab-projects"><i class="pi pi-briefcase" aria-hidden="true"></i> {{ i18n.t('projects.tabList') }} <span class="count">{{ projects().length }}</span></p-tab>
+      <p-tab value="archive" data-testid="tab-archive"><i class="pi pi-inbox" aria-hidden="true"></i> {{ i18n.t('projects.tabArchive') }} <span class="count">{{ archived().length }}</span></p-tab>
+    </p-tablist>
+    <p-tabpanels>
+      <p-tabpanel value="list">
+        <ng-container *ngTemplateOutlet="table; context: { $implicit: projects(), empty: i18n.t('projects.empty') }" />
+      </p-tabpanel>
+      <p-tabpanel value="archive">
+        <ng-container *ngTemplateOutlet="table; context: { $implicit: archived(), empty: i18n.t('projects.archiveEmpty') }" />
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+</section>
+
+<ng-template #table let-rows let-empty="empty">
+  @if (rows.length === 0) { <p class="muted" data-testid="projects-empty">{{ empty }}</p> }
+  @else {
+    <p-table [value]="rows" dataKey="id" styleClass="projects-table" [tableStyle]="{ 'min-width': '52rem' }">
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="code">{{ i18n.t('projects.code') }} <p-sortIcon field="code" /></th>
+          <th pSortableColumn="name">{{ i18n.t('projects.name') }} <p-sortIcon field="name" /></th>
+          <th>{{ i18n.t('projects.status') }}</th>
+          <th>{{ i18n.t('projects.owner') }}</th>
+          <th pSortableColumn="startDate">{{ i18n.t('projects.startDate') }} <p-sortIcon field="startDate" /></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-p>
+        <tr [attr.data-testid]="'project-' + p.code">
+          <td class="mono">{{ p.code }}</td>
+          <td><a [routerLink]="['/projects', p.id]" [attr.data-testid]="'open-' + p.code">{{ p.name }}</a></td>
+          <td><p-tag [value]="i18n.t($any('status.' + p.status))" [severity]="severityOf(p.status)" [attr.data-testid]="'status-' + p.code" /></td>
+          <td>
+            @if (p.owner) { {{ p.owner.name }} }
+            @else { <p-tag severity="danger" icon="pi pi-exclamation-triangle" [value]="i18n.t('projects.ownerMissing')" [attr.data-testid]="'owner-missing-' + p.code" /> }
+          </td>
+          <td>{{ p.startDate }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</ng-template>
+
+<p-dialog [visible]="creating()" (visibleChange)="$event || creating.set(false)" [modal]="true" [draggable]="false"
+  [header]="i18n.t('projects.new')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
+  <form class="dialog-body" (ngSubmit)="create()" novalidate data-testid="project-form">
+    @if (formError()) { <p class="error" data-testid="project-error">{{ formError() }}</p> }
+    <label>{{ i18n.t('projects.name') }} <input pInputText name="name" data-testid="project-name" [(ngModel)]="draft.name" /></label>
+    @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-project-name">{{ e }}</p> }
+    <label>{{ i18n.t('projects.startDate') }} <input pInputText type="date" name="startDate" data-testid="project-start" [(ngModel)]="draft.startDate" /></label>
+    @if (fieldError('startDate'); as e) { <p class="field-error" data-testid="error-project-start">{{ e }}</p> }
+    <label>{{ i18n.t('projects.owner') }}
+      <p-select name="owner" data-testid="project-owner" [options]="ownerOptions()" optionLabel="label" optionValue="value"
+        [(ngModel)]="draft.ownerUserId" [placeholder]="i18n.t('projects.chooseOwner')" [filter]="true" appendTo="body" fluid />
+    </label>
+    @if (fieldError('ownerUserId'); as e) { <p class="field-error" data-testid="error-project-owner">{{ e }}</p> }
+    <label>{{ i18n.t('projects.description') }} <textarea name="description" rows="3" data-testid="project-description" [(ngModel)]="draft.description"></textarea></label>
+    <label>{{ i18n.t('projects.codeOptional') }} <input pInputText name="code" data-testid="project-code" [(ngModel)]="draft.code" /></label>
+    @if (fieldError('code'); as e) { <p class="field-error">{{ e }}</p> }
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [text]="true" (click)="creating.set(false)">{{ i18n.t('projects.cancel') }}</button>
+      <button pButton type="submit" data-testid="project-create">{{ i18n.t('projects.create') }}</button>
+    </div>
+  </form>
+</p-dialog>

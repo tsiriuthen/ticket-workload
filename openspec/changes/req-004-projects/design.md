@@ -75,3 +75,16 @@ Errors: `PROJECT_NAME_TAKEN`, `PROJECT_CODE_TAKEN`, `PROJECT_NOT_FOUND`, `PROJEC
 | T1–T7 | Technical proposals in this file | All accepted by the tech lead, including T4 (drop the old unique index on organisation names in this migration, an exception to CLAUDE.md rule 8) |
 | S1 | Publish or Hold on a closed project | As proposed: allowed, every button works from every status (R19-Q2); Reopen returns a closed project to in development |
 | S2 | One person in two positions of the same project | As proposed: allowed |
+
+## Implementation notes (G3, 2026-11-23)
+Small choices made while coding, inside what the requirements and the decisions above allow:
+
+| # | Note |
+| --- | --- |
+| I1 | The organisation-code check (`normaliseOrganizationCode`) lives in `organizations/domain/organization-input.ts`, next to the other organisation inputs, not in `projects/domain`; projects only needs the current code, through `organizationCode()`. |
+| I2 | Name and code are checked explicitly before a project is written (`assertFree`), so the error says which one is taken; the unique indexes remain the guard against races (a race returns `PROJECT_NAME_TAKEN`). |
+| I3 | The migration lifts FORCE ROW LEVEL SECURITY on `Organization` only around the code backfill, then restores it, because the migration role is otherwise bound by the policies like the API. |
+| I4 | `PUT /projects/{id}/positions` replaces managers and seniors together; the owner has its own route. The web saves the owner first, then the lists. |
+| I5 | A status action that leads to the same status (for example Hold on a project already on hold) succeeds without a history entry. |
+| I6 | Project start dates are stored as dates without time, so the year in the generated code never depends on a time zone. |
+| I7 | The create-organisation template grew past 30 lines with the code field, so it moved to `create-organization.component.html` (CLAUDE.md section 4). |

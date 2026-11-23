@@ -3,13 +3,13 @@ import type { ServerRoute } from '@hapi/hapi';
 import { Prisma } from '@prisma/client';
 import Joi from 'joi';
 import type { AppConfig } from '../../config.ts';
-import { claimsOf, requireActiveMember, signToken, type MemberStatus, type OrgRoles } from '../../shared/auth/jwt.ts';
+import { claimsOf, requireActiveMember, requireOrgAdmin, signToken, type MemberStatus, type OrgRoles } from '../../shared/auth/jwt.ts';
 import { bindOrg, withOrg, withUser } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { publish } from '../../shared/events/event-bus.ts';
 import { startSubscription } from '../subscriptions/contracts.ts';
 import { ORGANIZATION_CREATED, type OrganizationCreatedV1 } from './contracts.ts';
-import { validateOrganization } from './domain/organization-input.ts';
+import { normaliseOrganizationCode, validateOrganization } from './domain/organization-input.ts';
 
 export interface MembershipView {
   organizationId: string;
@@ -72,13 +72,13 @@ export function organizationRoutes(config: AppConfig): ServerRoute[] {
         const claims = claimsOf(request);
         const input = validateOrganization(request.payload as Record<string, unknown>);
         if (!input.ok) throw new DomainError('VALIDATION_FAILED', 400, { fields: input.fields });
-        const { name, description, packageCode } = input.value;
+        const { name, code, description, packageCode } = input.value;
         const organizationId = randomUUID();
         const now = new Date();
         try {
           const result = await withUser(claims.sub, async (tx) => {
             await bindOrg(tx, organizationId);
-            const org = await tx.organization.create({ data: { id: organizationId, name, description, createdBy: claims.sub, createdAt: now } });
+            const org = await tx.organization.create({ data: { id: organizationId, name, code, description, createdBy: claims.sub, createdAt: now } });
             await tx.membership.create({ data: { userId: claims.sub, organizationId, role: 'ORG_ADMIN', isAdmin: true } });
             const subscription = await startSubscription(tx, { organizationId, userId: claims.sub, packageCode, now });
             const payload: OrganizationCreatedV1 = { organizationId, createdBy: claims.sub, createdAt: now.toISOString() };
@@ -89,7 +89,7 @@ export function organizationRoutes(config: AppConfig): ServerRoute[] {
           return h
             .response({
               token: issue(claims.sub, claims.email, membership),
-              organization: { id: organizationId, name: result.org.name, description: result.org.description },
+              organization: { id: organizationId, name: result.org.name, code: result.org.code, description: result.org.description },
               subscription: {
                 packageCode,
                 trialGranted: result.subscription.trialGranted,
@@ -99,9 +99,9 @@ export function organizationRoutes(config: AppConfig): ServerRoute[] {
             })
             .code(201);
         } catch (err) {
-          // AC-14: the unique index on the trimmed name rejects an exact duplicate, also under a race.
+          // REQ-001 v5 AC-14: the unique index on (trimmed name, code) rejects an exact duplicate pair, also under a race.
           if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-            throw new DomainError('ORGANIZATION_NAME_TAKEN', 409);
+            throw new DomainError('ORGANIZATION_NAME_CODE_TAKEN', 409);
           }
           throw err;
         }
@@ -120,7 +120,31 @@ export function organizationRoutes(config: AppConfig): ServerRoute[] {
         if (id !== claims.orgId) throw new DomainError('ORGANIZATION_ACCESS_DENIED', 403);
         const org = await withOrg(claims.sub, claims.orgId, (tx) => tx.organization.findUnique({ where: { id } }));
         if (!org) throw new DomainError('ORGANIZATION_ACCESS_DENIED', 403);
-        return { id: org.id, name: org.name, description: org.description, createdAt: org.createdAt, roles: claims.roles };
+        return { id: org.id, name: org.name, code: org.code, description: org.description, createdAt: org.createdAt, roles: claims.roles };
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/organization/code',
+      options: {
+        description: 'Change the organisation code; generated project codes already given stay (REQ-001 v5 BR-21, REQ-004 BR-8a)',
+        validate: { payload: Joi.object({ code: Joi.any().required() }) },
+      },
+      handler: async (request) => {
+        const claims = requireOrgAdmin(request);
+        const parsed = normaliseOrganizationCode((request.payload as { code: unknown }).code);
+        if (!parsed.ok) throw new DomainError('VALIDATION_FAILED', 400, { fields: { code: parsed.problem } });
+        try {
+          const org = await withOrg(claims.sub, claims.orgId, (tx) =>
+            tx.organization.update({ where: { id: claims.orgId }, data: { code: parsed.code } }),
+          );
+          return { id: org.id, code: org.code };
+        } catch (err) {
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+            throw new DomainError('ORGANIZATION_NAME_CODE_TAKEN', 409);
+          }
+          throw err;
+        }
       },
     },
   ];

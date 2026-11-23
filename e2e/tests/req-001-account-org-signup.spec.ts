@@ -163,6 +163,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.getByTestId('create-org').click();
     const name = unique('Trial Co');
     await page.getByTestId('org-name').fill(name);
+    await page.getByTestId('org-code').fill('trc');
     await page.getByTestId('package-sample-medium').check();
     await page.getByTestId('org-submit').click();
 
@@ -184,6 +185,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     // BR-19: no payment details at any step.
     await expect(page.locator('input[autocomplete^="cc-"], input[name*="card" i], input[name*="iban" i]')).toHaveCount(0);
     await page.getByTestId('org-name').fill(unique('Second Co'));
+    await page.getByTestId('org-code').fill('SEC');
     await page.getByTestId('package-sample-large').check();
     await page.getByTestId('org-submit').click();
 
@@ -192,25 +194,29 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await expect(page.getByTestId('current-package')).toHaveText('Sample Large');
   });
 
-  test('exact duplicate organisation name is rejected; case difference allowed; ends trimmed', { tag: '@AC-14' }, async ({ page }) => {
+  test('the same name and code pair is rejected; another code or case is allowed; ends trimmed', { tag: '@AC-14' }, async ({ page }) => {
     const account = await api.signUp('ac14');
     const name = unique('ABC Co');
-    await api.createOrg(account, name);
+    await api.createOrg(account, name, 'sample-small', 'ABC');
 
     await logIn(page, account.email);
     await expect(page).toHaveURL(/\/organizations\/choose$/); // wait until the session is stored before navigating
-    const create = async (orgName: string) => {
+    const create = async (orgName: string, code = 'ABC') => {
       await page.goto('/organizations/new');
       await page.getByTestId('org-name').fill(orgName);
+      await page.getByTestId('org-code').fill(code);
       await page.getByTestId('package-sample-small').check();
       await page.getByTestId('org-submit').click();
     };
 
     await create(name);
-    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรนี้ถูกใช้แล้ว');
+    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรกับรหัสคู่นี้ถูกใช้แล้ว');
 
-    await create(`  ${name} `); // SA decision S2: ends are trimmed, so this is the same name
-    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรนี้ถูกใช้แล้ว');
+    await create(`  ${name} `, 'abc'); // SA decision S2: ends are trimmed; the code is stored in capitals
+    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรกับรหัสคู่นี้ถูกใช้แล้ว');
+
+    await create(name, 'ABCD'); // REQ-001 v5 BR-14: the same name with another code is allowed
+    await expect(page).toHaveURL(/\/status$/);
 
     await create(name.toLowerCase());
     await expect(page).toHaveURL(/\/status$/);
@@ -289,5 +295,25 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await pick(page, page.getByTestId('lang-select'), 'ไทย');
     await expect(page.locator('h1')).toHaveText('สร้างองค์กร');
     expect(org.name).toBeTruthy();
+  });
+
+  test('the organisation code is 3 to 5 English letters, stored in capitals', { tag: '@AC-19' }, async ({ page }) => {
+    const account = await api.signUp('ac19');
+    await logIn(page, account.email);
+    await page.getByTestId('create-org').click();
+    const name = unique('Code Co');
+    await page.getByTestId('org-name').fill(name);
+    await page.getByTestId('package-sample-small').check();
+    for (const bad of ['ab1', 'AB']) {
+      await page.getByTestId('org-code').fill(bad);
+      await page.getByTestId('org-submit').click();
+      await expect(page.getByTestId('error-code')).toHaveText('รหัสองค์กรต้องเป็นตัวอักษรภาษาอังกฤษ 3–5 ตัว');
+    }
+    // The field holds at most 5 characters (maxlength), so "ABCDEF" cannot be typed; the API refuses it too (db test).
+    await page.getByTestId('org-code').fill('abc');
+    await page.getByTestId('org-submit').click();
+    await expect(page).toHaveURL(/\/status$/);
+    const res = await api.call('GET', '/me/organizations', undefined, account.token);
+    expect(res.status).toBe(200);
   });
 });

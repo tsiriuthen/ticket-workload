@@ -85,8 +85,9 @@ export const api = {
     return { ...account, orgToken: await api.choose(account, org.id) };
   },
 
-  async createOrg(account: Account, name: string, packageCode = 'sample-small'): Promise<Organization> {
-    const res = await call('POST', '/organizations', { name, packageCode }, account.token);
+  /** REQ-001 v5: the organisation code is required (3–5 English letters). */
+  async createOrg(account: Account, name: string, packageCode = 'sample-small', code = 'TST'): Promise<Organization> {
+    const res = await call('POST', '/organizations', { name, code, packageCode }, account.token);
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     return { id: res.body.organization.id, name: res.body.organization.name, token: res.body.token, trialGranted: res.body.subscription.trialGranted };
   },

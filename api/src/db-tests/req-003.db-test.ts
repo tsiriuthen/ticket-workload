@@ -42,7 +42,7 @@ type Member = Awaited<ReturnType<typeof signUp>> & { orgToken: string };
 /** An organisation with its admin, and helpers to add members and read the chart. */
 async function org(label: string) {
   const admin = await signUp(label);
-  const res = await call('POST', '/organizations', { name: `${label} Co ${run}`, packageCode: 'sample-small' }, admin.token);
+  const res = await call('POST', '/organizations', { name: `${label} Co ${run}`, code: 'TST', packageCode: 'sample-small' }, admin.token);
   assert.equal(res.status, 201, JSON.stringify(res.body));
   const orgId = res.body.organization.id as string;
   const orgToken = res.body.token as string;

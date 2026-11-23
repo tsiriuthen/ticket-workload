@@ -14,10 +14,10 @@
 
 | ID | เรื่อง | สถานะ |
 | --- | --- | --- |
-| [REQ-001](REQ-001-org-signup/requirement.md) | สมัครบัญชี เข้าสู่ระบบ และสร้างองค์กรแบบ Trial | v4 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-001-account-org-signup`](../openspec/changes/archive/2026-11-23-req-001-account-org-signup/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
+| [REQ-001](REQ-001-org-signup/requirement.md) | สมัครบัญชี เข้าสู่ระบบ และสร้างองค์กรแบบ Trial | v4 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-001-account-org-signup`](../openspec/changes/archive/2026-11-23-req-001-account-org-signup/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate · **v5 ลงนามใหม่** 2026-11-23 เพิ่มรหัสองค์กร (รอบรีวิวที่ 5–6 มาจาก REQ-004) · โค้ดอยู่ใน change ของ REQ-004 |
 | [REQ-002](REQ-002-members-roles/requirement.md) | เชิญสมาชิกเข้าองค์กรและบทบาทในองค์กร (Login ทำไปแล้วใน REQ-001) | v3 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-002-members-roles`](../openspec/changes/archive/2026-11-23-req-002-members-roles/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
 | [REQ-003](REQ-003-org-chart/requirement.md) | OrgChart: ทีมหลายชั้น หัวหน้าทีม ใครอยู่ใต้ใคร หัวหน้าเชิญคนเข้าทีม และชั่วโมงทำงานต่อวัน (รับมาจาก REQ-002 ตาม R10-Q1, R11-Q3) | v3 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-003-org-chart`](../openspec/changes/archive/2026-11-23-req-003-org-chart/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
-| REQ-004 | โปรเจกต์ | ยังไม่เริ่ม |
+| [REQ-004](REQ-004-projects/requirement.md) | โปรเจกต์และตำแหน่งในโปรเจกต์ | v6 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-004-projects`](../openspec/changes/req-004-projects/proposal.md) อนุมัติแล้ว 2026-11-23 · **G2 ผ่าน** |
 | REQ-005 | Task และ Ticket: เปิดและอนุมัติ | ยังไม่เริ่ม |
 | REQ-006 | ทำงาน Submit และโอนงาน | ยังไม่เริ่ม |
 | REQ-007 | งานล้นและ Dashboard | ยังไม่เริ่ม |

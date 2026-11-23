@@ -34,7 +34,7 @@ async function signUp(label: string) {
 /** An admin with their own new organisation; returns the organisation token. */
 async function orgWithAdmin(label: string) {
   const admin = await signUp(label);
-  const res = await call('POST', '/organizations', { name: `${label} Co ${run}`, packageCode: 'sample-small' }, admin.token);
+  const res = await call('POST', '/organizations', { name: `${label} Co ${run}`, code: 'TST', packageCode: 'sample-small' }, admin.token);
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return { admin, orgId: res.body.organization.id as string, orgToken: res.body.token as string };
 }

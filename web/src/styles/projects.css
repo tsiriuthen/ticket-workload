@@ -1,0 +1,30 @@
+/* Projects pages (REQ-004): list, details, history; and the organisation code input (REQ-001 v5) */
+
+.page-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-6); }
+.page-head h1 { margin: 0; flex: 1; }
+.mono { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: var(--text-sm); }
+.project-code { color: var(--color-text-secondary); margin-right: var(--space-2); }
+.projects-table .p-datatable-thead > tr > th { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-tertiary); white-space: nowrap; }
+.projects-table .p-datatable-tbody > tr > td { font-size: var(--text-sm); }
+.back-link { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); margin-bottom: var(--space-4); }
+.project-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.project-layout .card { margin-bottom: 0; }
+.project-layout + .card { margin-top: var(--space-6); }
+.status-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.warning-box {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning-text); border: 1px solid var(--color-feedback-warning-border); font-size: var(--text-sm);
+}
+.history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.history li { display: grid; grid-template-columns: 11rem 10rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
+.history-when { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.history-who { font-weight: 500; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+.dialog-actions .p-button { align-self: center; }
+.hint { font-size: var(--text-xs); color: var(--color-text-tertiary); margin: calc(-1 * var(--space-2)) 0 0; }
+.org-code-input { text-transform: uppercase; max-width: 10rem; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; letter-spacing: 0.1em; }
+
+@media (max-width: 900px) {
+  .project-layout { grid-template-columns: minmax(0, 1fr); }
+  .history li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+}

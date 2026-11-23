@@ -18,6 +18,14 @@
       <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.chart') : null">
         <i class="pi pi-sitemap" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.chart') }}</span>
       </a>
+      <a routerLink="/projects" routerLinkActive="active" data-testid="nav-projects" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.projects') : null">
+        <i class="pi pi-briefcase" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.projects') }}</span>
+      </a>
+      @if (session.organization()?.roles?.admin) {
+        <a routerLink="/settings/organization" routerLinkActive="active" data-testid="nav-org-settings" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.orgSettings') : null">
+          <i class="pi pi-cog" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.orgSettings') }}</span>
+        </a>
+      }
     </nav>
   </aside>
 }

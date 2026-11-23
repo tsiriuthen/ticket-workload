@@ -1,4 +1,5 @@
 // REQ-005: Tasks and Tickets: opening work, estimates and two-step approval
+// Updated for REQ-005 v5 (REQ-006): approval now leads to waiting to start.
 // Plan: e2e/specs/req-005-tasks-tickets.md · Spec change: openspec/changes/archive/2026-11-24-req-005-tasks-tickets
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
@@ -14,6 +15,7 @@ const T = {
   sentBack: 'ตีกลับ',
   rejected: 'ปฏิเสธ',
   inProgress: 'กำลังทำ',
+  waitingStart: 'รอเริ่มงาน', // REQ-005 v5 BR-16
   cancelled: 'ยกเลิก',
   pending: 'รอดำเนินการ',
   waitingApproval: 'รออนุมัติ',
@@ -276,7 +278,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
     await openTaskPage(head, id);
     await expect(ticketStatus(head, s.b1.id)).toHaveText(T.waitingHead);
     await press(head, 'HEAD_APPROVE', s.b1.id);
-    await expect(ticketStatus(head, s.b1.id)).toHaveText(T.inProgress);
+    await expect(ticketStatus(head, s.b1.id)).toHaveText(T.waitingStart);
   });
 
   test('a direct head as Requester skips the head step', { tag: '@AC-11' }, async ({ page }) => {
@@ -286,7 +288,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
     await enter(page, s.hb, s.org);
     await openTaskPage(page, id);
     await press(page, 'APPROVE_TIME', s.b1.id);
-    await expect(ticketStatus(page, s.b1.id)).toHaveText(T.inProgress);
+    await expect(ticketStatus(page, s.b1.id)).toHaveText(T.waitingStart);
     await expect(page.getByTestId('task-history')).toContainText(T.headSkipped);
   });
 
@@ -317,7 +319,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
     await enter(page, e1, s.org);
     await openTaskPage(page, id);
     await press(page, 'HEAD_APPROVE', s.hb.id);
-    await expect(ticketStatus(page, s.hb.id)).toHaveText(T.inProgress);
+    await expect(ticketStatus(page, s.hb.id)).toHaveText(T.waitingStart);
     const second = await api.call('POST', `/tickets/${t}/head-decline`, {}, e2.orgToken);
     expect(second.status).toBe(409);
   });
@@ -336,7 +338,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
     await enter(head, hc, s.org);
     await head.getByTestId(`open-${t}`).click();
     await press(head, 'HEAD_APPROVE', s.b1.id);
-    await expect(ticketStatus(head, s.b1.id)).toHaveText(T.inProgress);
+    await expect(ticketStatus(head, s.b1.id)).toHaveText(T.waitingStart);
   });
 
   test('a sent-back Ticket is resent and needs a new estimate', { tag: '@AC-15' }, async ({ page, browser }) => {
@@ -440,6 +442,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
     const khai = await ticketId(id, s.a1.orgToken, s.b2.id);
     await toHead(kob, s.b1, s.a1.orgToken);
     await step(kob, 'head-approve', s.hb.orgToken);
+    await step(kob, 'start', s.b1.orgToken); // REQ-005 v5 BR-16
     await step(khai, 'reject', s.b2.orgToken, { reason: 'Unclear' });
     await step(khai, 'resend', s.a1.orgToken, { details: 'Clearer details' });
     await enter(page, s.b1, s.org);

@@ -234,3 +234,63 @@ Also checked:
 - **Not covered yet:**
   - BR-20 (re-notify) and notifying the assignee of a cancellation → REQ-008. The event is emitted already.
   - The "done" step of the Task status → REQ-006.
+
+## REQ-006 start work, submit, recheck, done, transfer, more Tickets and Mark as Done (with REQ-005 v5)
+
+- **Requirements:** [REQ-006](../requirements/REQ-006-work-submit-transfer/requirement.md) v4 signed, and [REQ-005](../requirements/REQ-005-tasks-tickets/requirement.md) v5 re-signed, by the BA on 2026-11-24 (G1)
+- **Change:** [`req-006-work-submit-transfer`](../openspec/changes/req-006-work-submit-transfer/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `0d4976b`, merged into `develop` as `a3e673b` without a pull request, at the user's request
+  - CI on `develop` is green: run 45280674039, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+- **Gate:** **G4 met** under CLAUDE.md G4
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-006-work-submit-transfer.md`](../e2e/specs/req-006-work-submit-transfer.md)
+  - the REQ-005 suite was updated for waiting to start
+  - both suites are **written, not run**: `playwright test --list` finds 18 and 24 tests, and they run at the final verification before release
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `tasks/domain/tasks.test.ts`
+  - "db" is `api/src/db-tests/req-006.db-test.ts`
+  - "e2e" is `e2e/tests/req-006-work-submit-transfer.spec.ts`, with shared steps in `e2e/tests/helpers/tasks.ts`
+- **Code:**
+  - routes are in `tasks/tasks.routes.ts`
+  - pages are `pages/task-detail.component.*` and `pages/task-list.component.*`
+
+| AC | Spec (tasks › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Starting work › the assignee starts an approved Ticket | HEAD_APPROVE → WAITING_START · POST /tickets/{id}/start · `startedAt` | unit `[AC-1][AC-2]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Head approval (modified) › direct head → waiting to start | APPROVE_TIME with `requesterIsHead` | unit `[AC-1][AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Submitting work › solution 1–500 | `checkText` · POST …/submit · Submit dialog | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Reviewing work › accept → done with times | POST …/accept · `doneAt` · elapsed on the card | unit `[AC-4][AC-5][AC-6]` · db `[AC-4]` | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Reviewing work › return needs a note | POST …/return · `note` | unit `[AC-4][AC-5][AC-6]` · db `[AC-5]` | `@AC-5` | unit pass · db pass · e2e not run |
+| AC-6 | Recheck › restart, more than once | POST …/restart · new `startedAt` | unit `[AC-4][AC-5][AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Done is final › new Ticket for the same person | no action from DONE · index without DONE (T2) · POST /tasks/{id}/tickets | unit `[AC-7]` · db `[AC-7]` | `@AC-7` | unit pass · db pass · e2e not run |
+| AC-8 | Transferring a Ticket › accepted | REQUEST_TRANSFER, ACCEPT_TRANSFER · `afterTransfer` · `TRANSFER_TARGET`, `FORMER_ASSIGNEE` (I2) | unit `[AC-8][AC-9][AC-10]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e not run |
+| AC-9 | Transferring a Ticket › waiting for estimate and Recheck keep their step | `afterTransfer` | unit `[AC-8][AC-9][AC-10]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e not run |
+| AC-10 | Transferring a Ticket › declined or cancelled | DECLINE_TRANSFER, CANCEL_TRANSFER → `transferFromStatus` | unit `[AC-8][AC-9][AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Transferring a Ticket › same team only | `sameTeam` (`organizations/contracts.ts`) · teammates from GET /org-chart (I3) | db `[AC-11]` | `@AC-11` | db pass · e2e not run |
+| AC-12 | Transferring a Ticket › only some steps | `TRANSFERABLE` | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Adding Tickets to a Task | POST /tasks/{id}/tickets · `canAddTickets` · Task row lock (I6) | unit `[AC-13]` · db `[AC-13]` · db concurrency (with Mark as Done) | `@AC-13` | unit pass · db pass · e2e not run |
+| AC-14 | Mark as Done; Task status (modified) | `taskStatus` with `markedDone` · POST /tasks/{id}/mark-done | unit `[AC-14]` · db `[AC-14]` | `@AC-14` | unit pass · db pass · e2e not run |
+| AC-15 | Cancelling a Ticket (modified) › new steps | CANCEL from every live step | unit `[AC-15]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e not run |
+| AC-16 | Todo and Follow up (modified) | `turnOf`, `listFor` · Mark as Done row (T4, I7) | unit `[AC-16]` · db `[AC-16]` | `@AC-16` | unit pass · db pass · e2e not run |
+| AC-17 | Task history (modified) › work steps | history actions · `task.ticket-changed.v1` (T3, I4) | db `[AC-17]` | `@AC-17` | db pass · e2e not run |
+| AC-18 | projects › Closing a project (modified) › done Tickets stay done | subscriber in `tasks/index.ts` with live Tickets only · open count | db `[AC-18]` | `@AC-18` | db pass · e2e not run |
+
+### REQ-005 v5 rows (changed rules)
+| REQ-005 AC | Change | Test | Result |
+| --- | --- | --- | --- |
+| AC-10, AC-11, AC-13, AC-14 | approval → waiting to start (BR-16) | db `req-005.db-test.ts` (updated) · e2e `req-005-tasks-tickets.spec.ts` (updated) | db pass · e2e not run |
+| AC-18 | waiting to start counts as in progress (BR-22) | unit `[REQ-005][AC-18]` · db | unit pass · db pass |
+| AC-21 | Kob presses Start before the check | db and e2e updated | db pass · e2e not run |
+| AC-19 | open Task = not marked done (BR-27) | db REQ-006 `[AC-18]` | db pass |
+
+Also checked:
+- **Migration:** two parts (I1). Part 1 adds enum values and nullable columns. Part 2 replaces the live-Ticket index (T2, approved exception to rule 8) and backfills `startedAt`. CI applied all migrations to a fresh database.
+- **Module boundaries:** `tasks` reaches `organizations` and `projects` only through `contracts.ts`; the architecture test passes.
+- **Regression:**
+  - API unit tests: 88 pass
+  - DB tests: 117 pass, 97 of them for REQ-001 to REQ-005
+- **Not covered yet:**
+  - notifications for submit and transfer requests → REQ-008 (the event is emitted)
+  - overload warnings when adding Tickets or transferring → REQ-007

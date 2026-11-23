@@ -25,7 +25,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
   - REQ-006 AC-1 to AC-18
   - REQ-005 DB tests updated for waiting to start
   - accept and cancel at once; accept transfer and cancel transfer at once; Mark as Done racing an added Ticket
-- [ ] 1.8 Architecture test passes; CI green on `develop` (G3)
+- [x] 1.8 Architecture test passes; CI green on `develop`, run 45280674039, merged without a pull request at the user request (G3)
 
 ## 2. web/
 - [x] 2.1 Ticket card:
@@ -35,7 +35,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 2.3 Todo: Mark as Done rows; Thai and English text for every new status, action, history entry and error
 
 ## 3. e2e (written per AC, run at final verification: CLAUDE.md G4)
-- [ ] 3.1 Test plan `e2e/specs/req-006-work-submit-transfer.md` mapping AC-1 to AC-18
-- [ ] 3.2 `e2e/tests/req-006-work-submit-transfer.spec.ts`, one test per AC tagged `@REQ-006 @AC-n`
-- [ ] 3.3 Update `req-005-tasks-tickets.spec.ts` for waiting to start (AC-10, AC-11, AC-13, AC-14, AC-17, AC-18, AC-21, AC-22)
-- [ ] 3.4 Add the REQ-006 section and the REQ-005 v5 rows to `docs/traceability.md`
+- [x] 3.1 Test plan `e2e/specs/req-006-work-submit-transfer.md` mapping AC-1 to AC-18
+- [x] 3.2 `e2e/tests/req-006-work-submit-transfer.spec.ts`, one test per AC tagged `@REQ-006 @AC-n`
+- [x] 3.3 Update `req-005-tasks-tickets.spec.ts` for waiting to start (AC-10, AC-11, AC-13, AC-14, AC-17, AC-18, AC-21, AC-22)
+- [x] 3.4 Add the REQ-006 section and the REQ-005 v5 rows to `docs/traceability.md`

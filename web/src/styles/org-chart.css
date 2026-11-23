@@ -1,0 +1,78 @@
+/* OrgChart page (REQ-003) — diagram, team tree, create team and "No team yet" column */
+
+ul.tree { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
+ul.tree ul.tree {
+  margin-top: var(--space-4); padding-left: var(--space-6);
+  border-left: 2px solid var(--color-border); margin-left: var(--space-4);
+}
+li.team {
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-surface);
+  padding: var(--space-4);
+}
+ul.tree ul.tree > li.team { background: var(--color-bg-canvas); }
+.team-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.team-head .team-name { font-size: var(--text-base); font-weight: 600; }
+.team-head .team-count { font-size: var(--text-xs); color: var(--color-text-tertiary); }
+.team-head .team-lead { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary); }
+.team-head .spacer { flex: 1; }
+ul.people { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-1); }
+li.person {
+  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center;
+  padding: var(--space-2); border-radius: var(--radius-sm);
+}
+li.person:hover { background: var(--color-bg-subtle); }
+li.person .name { font-weight: 500; font-size: var(--text-sm); }
+li.person .hours-chip { font-size: var(--text-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+li.person .reports { font-size: var(--text-xs); color: var(--color-text-secondary); }
+li.person .push { margin-left: auto; }
+details.team-manage { margin-top: var(--space-3); font-size: var(--text-sm); }
+details.team-manage summary {
+  cursor: pointer; color: var(--color-action-primary-text); font-weight: 500; font-size: var(--text-sm);
+  display: inline-block; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+}
+details.team-manage summary:hover { background: var(--color-action-primary-subtle); }
+details.team-manage[open] { padding: var(--space-3); background: var(--color-bg-subtle); border-radius: var(--radius-md); }
+details.team-manage .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-start; margin: var(--space-2) 0; }
+details.team-manage input, details.team-manage select { width: auto; max-width: 100%; min-height: 36px; }
+details.team-manage button { min-height: 36px; }
+
+/* diagram (PrimeNG OrganizationChart): base table rules must not reach its table */
+.diagram { overflow-x: auto; margin: 0 0 var(--space-6); padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
+.diagram .p-organizationchart-node { padding: 0; border: 0; background: transparent; }
+.oc-node {
+  min-width: 150px; padding: var(--space-3) var(--space-4); text-align: left;
+  background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}
+.oc-node.oc-root { background: var(--color-action-primary); border-color: var(--color-action-primary); color: #fff; text-align: center; }
+.oc-name { font-weight: 600; font-size: var(--text-sm); }
+.oc-lead { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--text-xs); color: var(--color-text-secondary); }
+.oc-lead .avatar { width: 24px; height: 24px; font-size: 10px; }
+.oc-count { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--color-text-tertiary); }
+.diagram td, .diagram th { border-bottom: 0; padding: 0; background: transparent; }
+.diagram tbody tr:hover { background: transparent; }
+.diagram .p-organizationchart-node { margin: 0 var(--space-2); }
+
+/* PrimeNG selects inside the tree */
+li.person p-select.push { margin-left: auto; }
+li.person .p-select { min-width: 11rem; }
+details.team-manage .label { min-width: 7rem; color: var(--color-text-secondary); }
+details.team-manage .p-select { min-width: 16rem; }
+
+main:has(.chart-layout) { max-width: 1400px; }
+.chart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-6); align-items: start; }
+.chart-layout > * { min-width: 0; }
+.chart-side { display: grid; gap: var(--space-6); }
+.chart-side .card { margin-bottom: 0; }
+.chart-side h2 { font-size: var(--text-base); }
+.chart-side li.person { flex-wrap: wrap; }
+.chart-side li.person p-select.push { margin-left: 0; width: 100%; }
+.chart-side li.person .p-select { width: 100%; }
+@media (max-width: 1024px) {
+  .chart-layout { grid-template-columns: minmax(0, 1fr); }
+  .chart-side { position: static; }
+}
+
+@media (max-width: 640px) {
+  ul.tree ul.tree { padding-left: var(--space-3); margin-left: var(--space-2); }
+  li.team { padding: var(--space-3); }
+}

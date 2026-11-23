@@ -1,0 +1,60 @@
+/* Shared pieces used across pages */
+
+/* ── 8. Badges and roles ──────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex; align-items: center; font-size: var(--text-xs); font-weight: 600; line-height: 1.5;
+  padding: 0 var(--space-2); border-radius: var(--radius-full);
+  background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning-text); border: 1px solid var(--color-feedback-warning-border);
+}
+.roles { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.role {
+  font-size: var(--text-xs); font-weight: 500; line-height: 1.6; padding: 0 var(--space-2);
+  border-radius: var(--radius-full); background: var(--color-bg-subtle); color: var(--color-text-secondary);
+}
+.role--employee { background: transparent; color: var(--color-text-tertiary); border: 1px solid var(--color-border); }
+.role--admin { background: var(--color-role-admin-bg); color: var(--color-role-admin-text); }
+.role--executive { background: var(--color-role-executive-bg); color: var(--color-role-executive-text); }
+.role--head { background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning-text); }
+
+/* ── 9. REQ-001 screens ───────────────────────────────────────────────────── */
+.checklist { list-style: none; padding: 0; margin: var(--space-1) 0 var(--space-2); display: grid; gap: 2px; font-size: var(--text-sm); }
+.checklist li { display: flex; gap: var(--space-2); align-items: center; }
+.checklist .pass { color: var(--color-feedback-success-text); }
+.checklist .fail { color: var(--color-feedback-danger-text); }
+.phone { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-2); }
+.org-list { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
+.org-list button { width: 100%; text-align: left; justify-content: flex-start; }
+.packages { display: grid; gap: var(--space-2); }
+.packages label { flex-direction: row; gap: var(--space-2); align-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-weight: 400; }
+.packages label:has(input:checked) { border-color: var(--color-action-primary); background: var(--color-action-primary-subtle); }
+.policy { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* single-form pages (login, signup, create organisation) sit centred */
+main > * > .card.narrow:only-child { margin: var(--space-8) auto; }
+
+/* invitations (members page and the welcome / choose screens) */
+.invitation {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
+}
+.invitation .actions { display: flex; gap: var(--space-2); }
+.invitation button { width: auto; }
+
+/* ── 11. Avatars ──────────────────────────────────────────────────────────── */
+.avatar {
+  flex: none; width: 32px; height: 32px; border-radius: var(--radius-full);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--text-xs); font-weight: 600; color: var(--color-action-primary-text); background: var(--indigo-100);
+}
+.avatar--lg { width: 40px; height: 40px; font-size: var(--text-sm); }
+
+/* PrimeNG defaults for this app */
+.p-button { align-self: flex-start; }
+.p-select-option { font-size: var(--text-sm); }
+
+/* small screens (layout-grid: 16px margins on mobile) */
+@media (max-width: 640px) {
+  main { padding: var(--space-4) var(--space-4) var(--space-12); }
+  .two, .phone { grid-template-columns: 1fr; }
+  .card { padding: var(--space-4); border-radius: var(--radius-md); }
+}

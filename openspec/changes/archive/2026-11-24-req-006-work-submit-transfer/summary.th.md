@@ -2,12 +2,12 @@
 
 > ไฟล์นี้เขียนให้ BA/SA อ่าน แปลมาจาก spec ภาษาอังกฤษในโฟลเดอร์เดียวกัน (`specs/`, `design.md`)
 > ถ้าไฟล์นี้กับ spec ภาษาอังกฤษพูดไม่ตรงกัน ให้ถือว่า**มีข้อผิดพลาด** และแจ้งทีมก่อนอนุมัติ ห้ามเลือกเชื่อฉบับใดฉบับหนึ่งเอง
-> ทุกข้ออ้างกลับไปที่ AC ใน [REQ-006](../../../requirements/REQ-006-work-submit-transfer/requirement.md) และ [REQ-005 v5](../../../requirements/REQ-005-tasks-tickets/requirement.md) ที่ BA ลงนามแล้ว
+> ทุกข้ออ้างกลับไปที่ AC ใน [REQ-006](../../../../requirements/REQ-006-work-submit-transfer/requirement.md) และ [REQ-005 v5](../../../../requirements/REQ-005-tasks-tickets/requirement.md) ที่ BA ลงนามแล้ว
 
 | รายการ | รายละเอียด |
 | --- | --- |
 | change | `req-006-work-submit-transfer` |
-| สถานะ | อนุมัติแล้ว (G2) โดย Tarathep Siriuthen (SA, Tech lead) 2026-11-24 · ตัดสิน S1–S4 และ T1–T4 ตามที่ทีมเสนอ |
+| สถานะ | อนุมัติแล้ว (G2) โดย Tarathep Siriuthen (SA, Tech lead) 2026-11-24 · ตัดสิน S1–S4 และ T1–T4 ตามที่ทีมเสนอ · archive แล้ว (G5) 2026-11-24 |
 | ส่วนของระบบ | Task และ Ticket (tasks) ขยาย · โปรเจกต์ (projects) แก้เรื่องปิดโปรเจกต์ · องค์กร (organizations) เพิ่มแค่ช่องทางเช็คว่าอยู่ทีมเดียวกันไหม |
 | ครอบคลุม | REQ-006 v4: BR 26 ข้อ, AC 18 ข้อ · REQ-005 v5: BR-16, BR-21, BR-22, BR-23, BR-27 |
 

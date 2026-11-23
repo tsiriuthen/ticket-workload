@@ -1,6 +1,6 @@
 # Test plan: REQ-002 invite members, roles and inactive members
 
-- Source: [requirement](../../requirements/REQ-002-members-roles/requirement.md) (signed) · spec change [`req-002-members-roles`](../../openspec/changes/req-002-members-roles/proposal.md) (approved)
+- Source: [requirement](../../requirements/REQ-002-members-roles/requirement.md) (signed) · spec change [`req-002-members-roles`](../../openspec/changes/archive/2026-11-23-req-002-members-roles/proposal.md) (approved)
 - Suite: `e2e/tests/req-002-members-roles.spec.ts`, every test tagged `@REQ-002 @AC-n`
 - Run: `npx playwright test --grep @REQ-002`. The whole suite (`npx playwright test`) also proves REQ-001 still works
 - Data: each test makes its own organisation, accounts and invitations through the API, with a run id in emails and names

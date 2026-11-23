@@ -51,8 +51,8 @@ Open items (do not block G4):
 ## REQ-002 invite members, roles and inactive members
 
 - Requirement: [REQ-002](../requirements/REQ-002-members-roles/requirement.md), signed by the BA on 2026-11-23 (G1)
-- Change: [`req-002-members-roles`](../openspec/changes/req-002-members-roles/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
-- Gate: **G4 verified**, waiting for `openspec archive` (G5)
+- Change: [`req-002-members-roles`](../openspec/changes/archive/2026-11-23-req-002-members-roles/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Gate: **G5 archived** on 2026-11-23. Current behaviour is in `openspec/specs/members` and `openspec/specs/organizations`
 
 Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `organizations/domain/members.test.ts`; "db" is `api/src/db-tests/req-002.db-test.ts`; "e2e" is `e2e/tests/req-002-members-roles.spec.ts`.
 

@@ -1,5 +1,5 @@
 // REQ-002: invite members, roles and inactive members
-// Plan: e2e/specs/req-002-members-roles.md · Spec change: openspec/changes/req-002-members-roles
+// Plan: e2e/specs/req-002-members-roles.md · Spec change: openspec/changes/archive/2026-11-23-req-002-members-roles
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';

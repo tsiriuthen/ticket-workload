@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, PASSWORD, unique, uniqueEmail, type Account, type Organization } from './helpers/api';
+import { api, logIn, openEdit, openPendingTab, pick, saveEdit, PASSWORD, unique, uniqueEmail, type Account, type Organization } from './helpers/api';
 
 const LAST_ADMIN = 'ต้องมีแอดมินที่ Active อย่างน้อยหนึ่งคน';
 
@@ -93,6 +93,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     expect(new Date(inv.expiresAt).getTime() - new Date(inv.createdAt).getTime()).toBe(72 * 60 * 60 * 1000);
 
     await openMembers(page, admin.email, org.name);
+    await openPendingTab(page);
     await expect(page.getByTestId(`pending-${email}`)).toContainText('หมดอายุ');
   });
 
@@ -102,6 +103,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await api.invite(org.token, user.email);
 
     await openMembers(page, admin.email, org.name);
+    await openPendingTab(page);
     await page.getByTestId(`cancel-${user.email}`).click();
     await expect(page.getByTestId(`pending-${user.email}`)).toHaveCount(0);
     expect((await api.call('GET', '/me/invitations', undefined, user.token)).body.invitations).toEqual([]);
@@ -172,7 +174,9 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
 
     const adminPage = await (await browser.newContext()).newPage();
     await openMembers(adminPage, admin.email, org.name);
+    await openEdit(adminPage, emp.email);
     await adminPage.getByTestId(`executive-${emp.email}`).check();
+    await saveEdit(adminPage);
     await expect(adminPage.getByTestId('members-notice')).toContainText('เลือกองค์กรครั้งถัดไป');
 
     // Not yet: the token still carries the old roles.
@@ -181,9 +185,9 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await expect(empPage.getByTestId('invite-email')).toHaveCount(0);
 
     // After choosing the organisation again, the executive's rights apply.
-    await empPage.getByTestId('org-switcher').selectOption({ label: other.name });
+    await pick(empPage, empPage.getByTestId('org-switcher'), other.name);
     await expect(empPage.locator('h1')).toContainText(other.name);
-    await empPage.getByTestId('org-switcher').selectOption({ label: org.name });
+    await pick(empPage, empPage.getByTestId('org-switcher'), org.name);
     await expect(empPage.locator('h1')).toContainText(org.name);
     await empPage.getByTestId('nav-members').click();
     await expect(empPage.getByTestId('invite-email')).toBeVisible();
@@ -204,12 +208,15 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await api.call('POST', `/members/${second.id}/inactivate`, undefined, org.token); // an inactive admin does not count
 
     await openMembers(page, admin.email, org.name);
+    await openEdit(page, admin.email);
     await page.getByTestId(`admin-${admin.email}`).uncheck();
+    await saveEdit(page);
     await expect(page.getByTestId('members-error')).toHaveText(LAST_ADMIN);
     await expect(page.getByTestId(`admin-${admin.email}`)).toBeChecked();
 
     await page.getByTestId(`inactivate-${admin.email}`).click();
     await expect(page.getByTestId('members-error')).toHaveText(LAST_ADMIN);
+    await page.getByTestId('edit-cancel').click();
     await expect(page.getByTestId(`status-${admin.email}`)).toHaveText('Active');
   });
 
@@ -217,7 +224,10 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     const { admin, org } = await newOrg('r2ac14');
     const second = await api.addMember(org, 'r2ac14-second', { admin: true });
     await openMembers(page, admin.email, org.name);
+    await openEdit(page, second.email);
     await page.getByTestId(`admin-${second.email}`).uncheck();
+    await saveEdit(page);
+    await expect(page.getByTestId('member-dialog')).toHaveCount(0);
     await expect(page.getByTestId('members-error')).toHaveCount(0);
     await expect(page.getByTestId(`member-${second.email}`).getByTestId('role-admin')).toHaveCount(0);
   });
@@ -226,6 +236,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     const { admin, org } = await newOrg('r2ac15');
     const emp = await api.addMember(org, 'r2ac15-emp');
     await openMembers(page, admin.email, org.name);
+    await openEdit(page, emp.email);
     const box = page.getByTestId(`employee-${emp.email}`);
     await expect(box).toBeChecked();
     await expect(box).toBeDisabled();
@@ -241,6 +252,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
 
     const adminPage = await (await browser.newContext()).newPage();
     await openMembers(adminPage, admin.email, org.name);
+    await openEdit(adminPage, exec.email);
     await adminPage.getByTestId(`inactivate-${exec.email}`).click();
     await expect(adminPage.getByTestId(`status-${exec.email}`)).toHaveText('Inactive');
 
@@ -276,11 +288,15 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await openMembers(page, emp.email, org.name);
 
     for (const email of [admin.email, emp.email]) {
-      const row = page.getByTestId(`member-${email}`);
-      await expect(row).toContainText(email);
-      await expect(row).toContainText('+66812345678');
-      await expect(row).toContainText('พนักงาน');
       await expect(page.getByTestId(`status-${email}`)).toHaveText('Active');
+      // Email and phone are one click away, in the member's details (decision 0002).
+      await page.getByTestId(`view-${email}`).click();
+      const details = page.getByTestId('member-detail');
+      await expect(details.getByTestId('detail-email')).toHaveText(email);
+      await expect(details.getByTestId('detail-phone')).toHaveText('+66812345678');
+      await expect(details).toContainText('พนักงาน');
+      await page.getByTestId('detail-close').click();
+      await expect(details).toHaveCount(0);
     }
     await expect(page.getByTestId(`member-${admin.email}`).getByTestId('role-admin')).toBeVisible();
     await expect(page.getByTestId(`member-${admin.email}`)).toContainText('r2ac18');

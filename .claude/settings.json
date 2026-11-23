@@ -22,6 +22,8 @@
       "Write(./requirements/REQ-002-*/requirement.md)",
       "Edit(./requirements/REQ-003-*/requirement.md)",
       "Write(./requirements/REQ-003-*/requirement.md)",
+      "Edit(./requirements/REQ-004-*/requirement.md)",
+      "Write(./requirements/REQ-004-*/requirement.md)",
       "Bash(npx prisma migrate reset:*)",
       "Bash(git push --force:*)",
       "Read(./**/.env)"

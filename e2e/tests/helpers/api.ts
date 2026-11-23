@@ -109,3 +109,19 @@ export async function pick(page: Page, select: Locator, label: string): Promise<
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   await page.getByRole('option', { name: new RegExp(`^\\s*${escaped}$`) }).click();
 }
+
+/** Members page: open the edit dialog of one member (admins and executives). */
+export async function openEdit(page: Page, email: string): Promise<void> {
+  await page.getByTestId(`edit-${email}`).click();
+  await expect(page.getByTestId('member-dialog')).toBeVisible();
+}
+
+/** Members page: save the edit dialog. */
+export async function saveEdit(page: Page): Promise<void> {
+  await page.getByTestId('edit-save').click();
+}
+
+/** Members page: show the pending invitations tab. */
+export async function openPendingTab(page: Page): Promise<void> {
+  await page.getByTestId('tab-pending').click();
+}

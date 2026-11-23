@@ -47,7 +47,8 @@ interface TeamNode extends ChartTeam {
   selector: 'app-org-chart',
   imports: [FormsModule, NgTemplateOutlet, PrimeTemplate, ButtonModule, InputTextModule, OrganizationChartModule, SelectModule],
   template: `
-    <section class="card">
+    <div class="chart-layout">
+    <section class="card chart-main">
       <h1>{{ i18n.t('chart.title') }} · {{ session.organization()?.organizationName }}</h1>
       @if (notice()) { <p class="muted" data-testid="chart-notice">{{ notice() }}</p> }
       @if (error()) { <p class="error" data-testid="chart-error">{{ error() }}</p> }
@@ -73,33 +74,34 @@ interface TeamNode extends ChartTeam {
         @for (t of tree(); track t.id) { <ng-container *ngTemplateOutlet="teamTpl; context: { $implicit: t }" /> }
       </ul>
     </section>
-
-    <section class="card" data-testid="no-team">
-      <h2>{{ i18n.t('chart.noTeam') }}</h2>
-      @if (noTeam().length === 0) { <p class="muted">{{ i18n.t('chart.noTeamEmpty') }}</p> }
-      <ul class="people">
-        @for (m of noTeam(); track m.userId) { <ng-container *ngTemplateOutlet="memberTpl; context: { $implicit: m, showHead: true }" /> }
-      </ul>
-    </section>
-
-    @if (manager()) {
-      <section class="card narrow">
-        <h2>{{ i18n.t('chart.createTitle') }}</h2>
-        <form (ngSubmit)="create()" novalidate>
-          <label>{{ i18n.t('chart.teamName') }} <input pInputText name="teamName" data-testid="team-name" [(ngModel)]="newName" /></label>
-          <label>{{ i18n.t('chart.parent') }}
-            <p-select name="teamParent" data-testid="team-parent" [options]="parentOptions()" optionLabel="label" optionValue="value"
-              [(ngModel)]="newParent" appendTo="body" fluid />
-          </label>
-          <label>{{ i18n.t('chart.head') }}
-            <p-select name="teamHead" data-testid="team-head" [options]="personOptions()" optionLabel="label" optionValue="value"
-              [(ngModel)]="newHead" [placeholder]="i18n.t('chart.chooseHead')" [filter]="true" appendTo="body" fluid />
-          </label>
-          <p class="muted">{{ i18n.t('chart.headNote') }}</p>
-          <button pButton type="submit" data-testid="team-create">{{ i18n.t('chart.create') }}</button>
-        </form>
+    <aside class="chart-side">
+      @if (manager()) {
+        <section class="card">
+          <h2>{{ i18n.t('chart.createTitle') }}</h2>
+          <form (ngSubmit)="create()" novalidate>
+            <label>{{ i18n.t('chart.teamName') }} <input pInputText name="teamName" data-testid="team-name" [(ngModel)]="newName" /></label>
+            <label>{{ i18n.t('chart.parent') }}
+              <p-select name="teamParent" data-testid="team-parent" [options]="parentOptions()" optionLabel="label" optionValue="value"
+                [(ngModel)]="newParent" appendTo="body" fluid />
+            </label>
+            <label>{{ i18n.t('chart.head') }}
+              <p-select name="teamHead" data-testid="team-head" [options]="personOptions()" optionLabel="label" optionValue="value"
+                [(ngModel)]="newHead" [placeholder]="i18n.t('chart.chooseHead')" [filter]="true" appendTo="body" fluid />
+            </label>
+            <p class="muted">{{ i18n.t('chart.headNote') }}</p>
+            <button pButton type="submit" data-testid="team-create">{{ i18n.t('chart.create') }}</button>
+          </form>
+        </section>
+      }
+      <section class="card" data-testid="no-team">
+        <h2>{{ i18n.t('chart.noTeam') }}</h2>
+        @if (noTeam().length === 0) { <p class="muted">{{ i18n.t('chart.noTeamEmpty') }}</p> }
+        <ul class="people">
+          @for (m of noTeam(); track m.userId) { <ng-container *ngTemplateOutlet="memberTpl; context: { $implicit: m, showHead: true }" /> }
+        </ul>
       </section>
-    }
+    </aside>
+    </div>
 
     <ng-template #teamTpl let-t>
       <li class="team" [attr.data-testid]="'team-' + t.name">

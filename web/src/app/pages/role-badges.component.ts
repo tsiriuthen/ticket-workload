@@ -6,7 +6,7 @@ import { I18nService } from '../core/i18n.service';
   selector: 'app-role-badges',
   template: `
     <span class="roles" data-testid="roles">
-      <span class="role role--employee">{{ i18n.t('role.employee') }}</span>
+      @if (showEmployee()) { <span class="role role--employee">{{ i18n.t('role.employee') }}</span> }
       @if (admin()) { <span class="role role--admin" data-testid="role-admin">{{ i18n.t('role.admin') }}</span> }
       @if (executive()) { <span class="role role--executive" data-testid="role-executive">{{ i18n.t('role.executive') }}</span> }
       @if (inactive()) { <span class="badge" data-testid="status-inactive">{{ i18n.t('status.inactive') }}</span> }
@@ -18,4 +18,6 @@ export class RoleBadgesComponent {
   readonly admin = input(false);
   readonly executive = input(false);
   readonly inactive = input(false);
+  /** Everyone is an employee; lists may hide that badge and show only the extra roles. */
+  readonly showEmployee = input(true);
 }

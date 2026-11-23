@@ -1,49 +1,112 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { PopoverModule } from 'primeng/popover';
+import { SelectModule } from 'primeng/select';
+import { initials } from './core/initials';
 import { I18nService } from './core/i18n.service';
 import { SessionService } from './core/session.service';
 
+/** Language choices, each shown with its flag and its own name. */
+const LANGUAGES = [
+  { value: 'th' as const, label: 'ไทย', flag: 'th' },
+  { value: 'en' as const, label: 'English', flag: 'gb' },
+];
+
+
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, PopoverModule, SelectModule],
   template: `
-    <header class="topbar">
-      <a class="brand" routerLink="/">{{ i18n.t('app.name') }}</a>
-      @if (session.organization()?.status === 'ACTIVE') {
+    <div class="shell" [class.with-sidebar]="session.organization()?.status === 'ACTIVE'">
+    @if (session.organization()?.status === 'ACTIVE') {
+      <aside class="sidebar" [class.collapsed]="collapsed()">
+        <div class="sidebar-head">
+          <a class="brand" routerLink="/"><span class="label">{{ i18n.t('app.name') }}</span></a>
+        <button type="button" class="sidebar-toggle" data-testid="sidebar-toggle" (click)="toggleSidebar()"
+          [attr.aria-expanded]="!collapsed()" [attr.aria-label]="i18n.t(collapsed() ? 'nav.expand' : 'nav.collapse')">
+          <i class="pi" [class.pi-angle-double-left]="!collapsed()" [class.pi-bars]="collapsed()" aria-hidden="true"></i>
+        </button>
+        </div>
         <nav>
-          <a routerLink="/status" routerLinkActive="active" data-testid="nav-status">{{ i18n.t('nav.status') }}</a>
-          <a routerLink="/members" routerLinkActive="active" data-testid="nav-members">{{ i18n.t('nav.members') }}</a>
-          <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart">{{ i18n.t('nav.chart') }}</a>
+          <a routerLink="/status" routerLinkActive="active" data-testid="nav-status" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.status') : null">
+            <i class="pi pi-chart-line" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.status') }}</span>
+          </a>
+          <a routerLink="/members" routerLinkActive="active" data-testid="nav-members" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.members') : null">
+            <i class="pi pi-users" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.members') }}</span>
+          </a>
+          <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.chart') : null">
+            <i class="pi pi-sitemap" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.chart') }}</span>
+          </a>
         </nav>
-      }
+      </aside>
+    }
+    @if (!collapsed() && session.organization()?.status === 'ACTIVE') { <div class="sidebar-backdrop" data-testid="sidebar-backdrop" (click)="collapsed.set(true)"></div> }
+    <div class="shell-main">
+    <header class="topbar">
+      @if (session.organization()?.status !== 'ACTIVE') { <a class="brand" routerLink="/">{{ i18n.t('app.name') }}</a> }
       <div class="spacer"></div>
       @if (session.organization(); as org) {
-        <label class="tenant">
-          <span>{{ i18n.t('nav.organization') }}</span>
-          <select data-testid="org-switcher" [value]="org.organizationId" (change)="switchTo($any($event.target).value)">
-            @for (m of session.memberships(); track m.organizationId) {
-              <option [value]="m.organizationId" [selected]="m.organizationId === org.organizationId">{{ m.organizationName }}</option>
-            }
-          </select>
-        </label>
+        <p-select class="org-select" data-testid="org-switcher" [ariaLabel]="i18n.t('nav.organization')" [options]="session.memberships()"
+          optionLabel="organizationName" optionValue="organizationId" [ngModel]="org.organizationId" (onChange)="switchTo($event.value)" appendTo="body">
+          <ng-template #selectedItem let-o>
+            @if (o) { <span class="org-option"><i class="pi pi-building" aria-hidden="true"></i>{{ o.organizationName }}</span> }
+          </ng-template>
+          <ng-template #item let-o>
+            <span class="org-option"><i class="pi pi-building" aria-hidden="true"></i>{{ o.organizationName }}</span>
+          </ng-template>
+        </p-select>
       }
-      <span class="lang" role="group" aria-label="Language">
-        <button type="button" class="link" data-testid="lang-th" [attr.aria-pressed]="i18n.lang() === 'th'" (click)="i18n.setLang('th')">{{ i18n.t('lang.th') }}</button>
-        <button type="button" class="link" data-testid="lang-en" [attr.aria-pressed]="i18n.lang() === 'en'" (click)="i18n.setLang('en')">{{ i18n.t('lang.en') }}</button>
-      </span>
+      <p-select class="lang-select" data-testid="lang-select" ariaLabel="Language" [options]="languages" optionLabel="label" optionValue="value"
+        [ngModel]="i18n.lang()" (onChange)="i18n.setLang($event.value)" appendTo="body">
+        <ng-template #selectedItem let-o>
+          @if (o) { <span class="lang-option"><span class="flag" [class]="'flag flag-' + o.flag" aria-hidden="true"></span>{{ o.label }}</span> }
+        </ng-template>
+        <ng-template #item let-o>
+          <span class="lang-option"><span [class]="'flag flag-' + o.flag" aria-hidden="true"></span>{{ o.label }}</span>
+        </ng-template>
+      </p-select>
       @if (session.isLoggedIn()) {
-        <span class="muted">{{ session.session()?.email }}</span>
-        <button type="button" class="link" data-testid="logout" (click)="session.logOut()">{{ i18n.t('nav.logout') }}</button>
+        <button type="button" class="profile-button" data-testid="profile-menu" [attr.aria-label]="session.session()?.name" (click)="profile.toggle($event)">
+          <span class="avatar">{{ initialsOf(session.session()?.name ?? '') }}</span>
+          <i class="pi pi-angle-down" aria-hidden="true"></i>
+        </button>
+        <p-popover #profile styleClass="profile-popover" appendTo="body">
+          <div class="profile-card">
+            <span class="avatar avatar--lg">{{ initialsOf(session.session()?.name ?? '') }}</span>
+            <div>
+              <div class="profile-name" data-testid="profile-name">{{ session.session()?.name }}</div>
+              <div class="profile-email">{{ session.session()?.email }}</div>
+              @if (session.organization(); as org) { <div class="profile-org">{{ org.organizationName }}</div> }
+            </div>
+          </div>
+          <ul class="profile-menu">
+            <li><button type="button" disabled data-testid="profile-settings"><i class="pi pi-cog" aria-hidden="true"></i>{{ i18n.t('nav.profileSettings') }}<span class="soon">{{ i18n.t('nav.soon') }}</span></button></li>
+            <li><button type="button" class="danger-text" data-testid="logout" (click)="profile.hide(); session.logOut()"><i class="pi pi-sign-out" aria-hidden="true"></i>{{ i18n.t('nav.logout') }}</button></li>
+          </ul>
+        </p-popover>
       }
     </header>
     <main>
       <router-outlet />
     </main>
+    </div>
+    </div>
   `,
 })
 export class AppComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly session = inject(SessionService);
+  protected readonly languages = LANGUAGES;
+  protected initialsOf(name: string): string {
+    return initials(name);
+  }
+  /** Sidebar folded to icons only; remembered per browser. */
+  protected readonly collapsed = signal(true);
+
+  protected toggleSidebar(): void {
+    this.collapsed.update((c) => !c);
+  }
 
   constructor() {
     // Keep the organisation switcher filled whenever an organisation is chosen.

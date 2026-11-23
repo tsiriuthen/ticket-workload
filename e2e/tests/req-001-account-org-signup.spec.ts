@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts; LOGIN_FAILED is the client's own wording.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, PASSWORD, unique, uniqueEmail } from './helpers/api';
+import { api, logIn, pick, PASSWORD, unique, uniqueEmail } from './helpers/api';
 
 const LOGIN_FAILED = 'ไม่สำเร็จ อีเมลหรือรหัสผ่านไม่ถูกต้อง';
 
@@ -120,6 +120,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await wrong();
     await logIn(page, account.email, PASSWORD);
     await expect(page).toHaveURL(/\/welcome$/);
+    await page.getByTestId('profile-menu').click();
     await page.getByTestId('logout').click();
 
     await wrong();
@@ -140,9 +141,9 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await chooseOrg(page, a.name);
     await expect(page.locator('h1')).toContainText(a.name);
 
-    await page.getByTestId('org-switcher').selectOption({ label: b.name });
+    await pick(page, page.getByTestId('org-switcher'), b.name);
     await expect(page.locator('h1')).toContainText(b.name);
-    await expect(page.getByTestId('org-switcher')).toHaveValue(b.id);
+    await expect(page.getByTestId('org-switcher')).toContainText(b.name);
   });
 
   test('user without an organisation sees create or wait-for-invite', { tag: '@AC-11' }, async ({ page }) => {
@@ -266,7 +267,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     const org = await api.createOrg(account, unique('Lang Co'));
 
     await page.goto('/signup');
-    await page.getByTestId('lang-en').click();
+    await pick(page, page.getByTestId('lang-select'), 'English');
     await expect(page.locator('h1')).toHaveText('Create an account');
     await expect(page.getByTestId('rule-minLength')).toContainText('At least 8 characters');
     await page.getByTestId('signup-submit').click();
@@ -285,7 +286,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.goto('/organizations/new');
     await expect(page.locator('h1')).toHaveText('Create an organisation');
 
-    await page.getByTestId('lang-th').click();
+    await pick(page, page.getByTestId('lang-select'), 'ไทย');
     await expect(page.locator('h1')).toHaveText('สร้างองค์กร');
     expect(org.name).toBeTruthy();
   });

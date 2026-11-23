@@ -4,6 +4,7 @@ import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
 import { InvitationsListComponent } from './invitations-list.component';
+import { ButtonModule } from 'primeng/button';
 import { RoleBadgesComponent } from './role-badges.component';
 
 /**
@@ -12,7 +13,7 @@ import { RoleBadgesComponent } from './role-badges.component';
  */
 @Component({
   selector: 'app-choose-organization',
-  imports: [RouterLink, InvitationsListComponent, RoleBadgesComponent],
+  imports: [ButtonModule, RouterLink, InvitationsListComponent, RoleBadgesComponent],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('choose.title') }}</h1>
@@ -20,7 +21,7 @@ import { RoleBadgesComponent } from './role-badges.component';
       <ul class="org-list" data-testid="org-list">
         @for (m of session.memberships(); track m.organizationId) {
           <li>
-            <button type="button" class="secondary" [attr.data-testid]="'choose-' + m.organizationName" (click)="choose(m.organizationId)">
+            <button pButton type="button" severity="secondary" [outlined]="true" [attr.data-testid]="'choose-' + m.organizationName" (click)="choose(m.organizationId)">
               <span>{{ m.organizationName }}</span>
               <app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" [inactive]="m.status === 'INACTIVE'" />
             </button>

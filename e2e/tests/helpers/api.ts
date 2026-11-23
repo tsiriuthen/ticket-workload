@@ -1,4 +1,4 @@
-import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 // Test data is created through the API, so each test sets up exactly what it needs and does not depend
 // on other tests. Emails and organisation names carry a run id, so the suite can run again on the same database.
@@ -98,4 +98,14 @@ export async function logIn(page: Page, email: string, password = PASSWORD): Pro
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
+}
+
+/**
+ * Choose an option in a PrimeNG select (p-select): open it, then click the option with this label.
+ * Labels may be indented with non-breaking spaces (team levels), so leading space is ignored.
+ */
+export async function pick(page: Page, select: Locator, label: string): Promise<void> {
+  await select.click();
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await page.getByRole('option', { name: new RegExp(`^\\s*${escaped}$`) }).click();
 }

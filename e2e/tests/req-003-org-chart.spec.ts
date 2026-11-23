@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, unique, uniqueEmail, type Account, type Member, type Organization } from './helpers/api';
+import { api, logIn, pick, unique, uniqueEmail, type Account, type Member, type Organization } from './helpers/api';
 
 const NOT_EMPTY = 'ลบไม่ได้ ยังมีสมาชิกหรือทีมย่อยอยู่ ย้ายออกก่อน';
 const ALREADY_HEAD = 'คนนี้เป็นหัวหน้าทีมอื่นอยู่แล้ว';
@@ -12,6 +12,8 @@ const BAD_HOURS = 'ชั่วโมงต่อวันต้องเป็�
 const EXECUTIVES = 'ผู้บริหาร (คนใดก็ได้)';
 const CHECK_INPUT = 'กรุณาตรวจข้อมูลที่กรอก';
 const HEAD_BADGE_NORTH = 'หัวหน้าทีม: Sales North';
+const OUT_OF_TEAM = '— ไม่อยู่ทีมใด —';
+const label = (name: string, a: Account) => `${name} (${a.email})`;
 
 /** A new admin with their own organisation. */
 async function newOrg(label: string): Promise<{ admin: Account; org: Organization }> {
@@ -66,13 +68,13 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await open(page, admin.email, org.name, 'nav-chart');
 
     await page.getByTestId('team-name').fill('Sales');
-    await page.getByTestId('team-head').selectOption({ label: `r3ac1-somchai (${somchai.email})` });
+    await pick(page, page.getByTestId('team-head'), label('r3ac1-somchai', somchai));
     await page.getByTestId('team-create').click();
     await expect(team(page, 'Sales')).toBeVisible();
 
     await page.getByTestId('team-name').fill('Sales North');
-    await page.getByTestId('team-parent').selectOption({ label: 'Sales' });
-    await page.getByTestId('team-head').selectOption({ label: `r3ac1-somying (${somying.email})` });
+    await pick(page, page.getByTestId('team-parent'), 'Sales');
+    await pick(page, page.getByTestId('team-head'), label('r3ac1-somying', somying));
     await page.getByTestId('team-create').click();
 
     await expect(team(page, 'Sales').getByTestId('team-Sales North')).toBeVisible();
@@ -118,7 +120,7 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await page.getByTestId('delete-Sales').click();
     await expect(page.getByTestId('chart-error')).toHaveText(NOT_EMPTY);
 
-    await page.getByTestId(`move-${staff.email}`).selectOption('');
+    await pick(page, page.getByTestId(`move-${staff.email}`), OUT_OF_TEAM);
     await expect(noTeam(page).getByTestId(`chart-member-${staff.email}`)).toBeVisible();
     await page.getByTestId('manage-Sales North').click();
     await page.getByTestId('delete-Sales North').click();
@@ -135,10 +137,10 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await expect(team(page, 'Sales South').getByTestId(`chart-member-${somsri.email}`)).toBeVisible();
 
     await page.getByTestId('manage-Sales North').click();
-    await page.getByTestId('head-Sales North').selectOption(somsri.id);
+    await pick(page, page.getByTestId('head-Sales North'), label('r3ac4-somsri', somsri));
 
     await expect(page.getByTestId('team-head-Sales North')).toHaveText('r3ac4-somsri');
-    await expect(page.getByTestId(`move-${somsri.email}`)).toHaveValue(t.sales);
+    await expect(page.getByTestId(`move-${somsri.email}`)).toHaveAttribute('data-value', t.sales);
     await expect(team(page, 'Sales South').getByTestId(`chart-member-${somsri.email}`)).toHaveCount(0);
   });
 
@@ -146,7 +148,7 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     const t = await salesTree('r3ac5');
     await open(page, t.admin.email, t.org.name, 'nav-chart');
     await page.getByTestId('manage-Sales South').click();
-    await page.getByTestId('head-Sales South').selectOption(t.somying.id);
+    await pick(page, page.getByTestId('head-Sales South'), label('r3ac5-somying', t.somying));
     await expect(page.getByTestId('chart-error')).toContainText(ALREADY_HEAD);
     await expect(page.getByTestId('team-head-Sales South')).toHaveText('r3ac5-somsak');
     await expect(page.getByTestId('team-head-Sales North')).toHaveText('r3ac5-somying');
@@ -159,10 +161,10 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await expect(person(page, t.somying.email)).toContainText(HEAD_BADGE_NORTH);
 
     await page.getByTestId('manage-Sales North').click();
-    await page.getByTestId('head-Sales North').selectOption(sompong.id);
+    await pick(page, page.getByTestId('head-Sales North'), label('r3ac6-sompong', sompong));
 
     await expect(page.getByTestId('team-head-Sales North')).toHaveText('r3ac6-sompong');
-    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveValue(t.sales);
+    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveAttribute('data-value', t.sales);
     await expect(person(page, t.somying.email)).not.toContainText(HEAD_BADGE_NORTH);
   });
 
@@ -171,7 +173,7 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await open(page, t.admin.email, t.org.name, 'nav-chart');
     await expect(noTeam(page).getByTestId(`chart-member-${t.somchai.email}`)).toBeVisible();
     await expect(page.getByTestId(`head-of-${t.somchai.email}`)).toHaveText(EXECUTIVES);
-    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveValue(t.sales);
+    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveAttribute('data-value', t.sales);
     await expect(page.getByTestId('team-head-Sales')).toHaveText('r3ac7-somchai');
 
     const chart = (await api.call('GET', '/org-chart', undefined, t.org.token)).body;
@@ -188,14 +190,14 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await expect(page.getByTestId(`status-${t.somying.email}`)).toHaveText('Active');
 
     await page.getByTestId('nav-chart').click();
-    await page.getByTestId(`move-${t.somying.email}`).selectOption(t.south);
+    await pick(page, page.getByTestId(`move-${t.somying.email}`), 'Sales South');
     await expect(page.getByTestId('chart-error')).toHaveText(HEAD_FIRST);
-    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveValue(t.sales);
+    await expect(page.getByTestId(`move-${t.somying.email}`)).toHaveAttribute('data-value', t.sales);
 
     await page.getByTestId('manage-Sales North').click();
-    await page.getByTestId('head-Sales North').selectOption(sompong.id);
+    await pick(page, page.getByTestId('head-Sales North'), label('r3ac8-sompong', sompong));
     await expect(page.getByTestId('team-head-Sales North')).toHaveText('r3ac8-sompong');
-    await page.getByTestId(`move-${t.somying.email}`).selectOption(t.south);
+    await pick(page, page.getByTestId(`move-${t.somying.email}`), 'Sales South');
     await expect(team(page, 'Sales South').getByTestId(`chart-member-${t.somying.email}`)).toBeVisible();
   });
 
@@ -206,7 +208,7 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await expect(noTeam(page).getByTestId(`chart-member-${somsri.email}`)).toBeVisible();
     await expect(page.getByTestId(`head-of-${somsri.email}`)).toHaveText('r3ac9');
 
-    await page.getByTestId(`move-${somsri.email}`).selectOption(t.north);
+    await pick(page, page.getByTestId(`move-${somsri.email}`), 'Sales North');
     await expect(team(page, 'Sales North').getByTestId(`chart-member-${somsri.email}`)).toBeVisible();
     await expect(page.getByTestId('team-head-Sales North')).toHaveText('r3ac9-somying');
   });
@@ -217,7 +219,7 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await placeMember(t.org.token, somsri.id, t.north);
     await open(page, t.admin.email, t.org.name, 'nav-chart');
 
-    await page.getByTestId(`move-${somsri.email}`).selectOption(t.south);
+    await pick(page, page.getByTestId(`move-${somsri.email}`), 'Sales South');
     await expect(team(page, 'Sales South').getByTestId(`chart-member-${somsri.email}`)).toBeVisible();
     await expect(team(page, 'Sales North').getByTestId(`chart-member-${somsri.email}`)).toHaveCount(0);
 

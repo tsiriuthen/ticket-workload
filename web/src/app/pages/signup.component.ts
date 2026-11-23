@@ -7,28 +7,30 @@ import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import type { MessageKey } from '../core/messages';
 import { checkPassword, PASSWORD_CHECKS } from '../core/password-rules';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import { SessionService } from '../core/session.service';
 
 /** Sign-up (REQ-001 AC-1 to AC-6). The API validates again; its field codes are shown under each field. */
 @Component({
   selector: 'app-signup',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ButtonModule, InputTextModule, ReactiveFormsModule, RouterLink],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('signup.title') }}</h1>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <label>{{ i18n.t('signup.name') }}
-          <input data-testid="signup-name" formControlName="name" autocomplete="name" />
+          <input pInputText data-testid="signup-name" formControlName="name" autocomplete="name" />
         </label>
         @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-name">{{ e }}</p> }
 
         <label>{{ i18n.t('signup.email') }}
-          <input data-testid="signup-email" type="email" formControlName="email" autocomplete="email" />
+          <input pInputText data-testid="signup-email" type="email" formControlName="email" autocomplete="email" />
         </label>
         @if (fieldError('email'); as e) { <p class="field-error" data-testid="error-email">{{ e }}</p> }
 
         <label>{{ i18n.t('signup.password') }}
-          <input data-testid="signup-password" type="password" formControlName="password" autocomplete="new-password" />
+          <input pInputText data-testid="signup-password" type="password" formControlName="password" autocomplete="new-password" />
         </label>
         <ul class="checklist" data-testid="password-checklist" aria-live="polite">
           @for (check of checks; track check) {
@@ -50,7 +52,7 @@ import { SessionService } from '../core/session.service';
                 <option [value]="c.code">{{ c.name }} (+{{ c.callingCode }})</option>
               }
             </select>
-            <input data-testid="signup-phone" type="tel" formControlName="phoneNumber" autocomplete="tel-national" [attr.aria-label]="i18n.t('signup.phone')" />
+            <input pInputText data-testid="signup-phone" type="tel" formControlName="phoneNumber" autocomplete="tel-national" [attr.aria-label]="i18n.t('signup.phone')" />
           </div>
         </div>
         @if (fieldError('phoneNumber'); as e) { <p class="field-error" data-testid="error-phoneNumber">{{ e }}</p> }
@@ -66,7 +68,7 @@ import { SessionService } from '../core/session.service';
         @if (fieldError('acceptedPolicy'); as e) { <p class="field-error" data-testid="error-acceptedPolicy">{{ e }}</p> }
 
         @if (formError()) { <p class="error" data-testid="form-error">{{ formError() }}</p> }
-        <button type="submit" data-testid="signup-submit" [disabled]="busy()">{{ i18n.t('signup.submit') }}</button>
+        <button pButton type="submit" data-testid="signup-submit" [disabled]="busy()">{{ i18n.t('signup.submit') }}</button>
       </form>
       <p>{{ i18n.t('signup.haveAccount') }} <a routerLink="/login" data-testid="to-login">{{ i18n.t('signup.toLogin') }}</a></p>
     </section>

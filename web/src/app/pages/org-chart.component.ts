@@ -3,10 +3,15 @@ import { HttpClient } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { PrimeTemplate, type TreeNode } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { OrganizationChartModule } from 'primeng/organizationchart';
+import { SelectModule } from 'primeng/select';
 import { apiError } from '../core/http';
+import { initials } from '../core/initials';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService, type OrgRoles } from '../core/session.service';
-import { RoleBadgesComponent } from './role-badges.component';
 
 export type Head = { kind: 'USER'; userId: string } | { kind: 'EXECUTIVES' };
 
@@ -40,12 +45,28 @@ interface TeamNode extends ChartTeam {
  */
 @Component({
   selector: 'app-org-chart',
-  imports: [FormsModule, NgTemplateOutlet, RoleBadgesComponent],
+  imports: [FormsModule, NgTemplateOutlet, PrimeTemplate, ButtonModule, InputTextModule, OrganizationChartModule, SelectModule],
   template: `
     <section class="card">
       <h1>{{ i18n.t('chart.title') }} · {{ session.organization()?.organizationName }}</h1>
       @if (notice()) { <p class="muted" data-testid="chart-notice">{{ notice() }}</p> }
       @if (error()) { <p class="error" data-testid="chart-error">{{ error() }}</p> }
+
+      @if (diagram().length) {
+        <div class="diagram" aria-hidden="true">
+          <p-organizationchart [value]="diagram()">
+            <ng-template let-node pTemplate="default">
+              <div class="oc-node" [class.oc-root]="node.data.root">
+                <div class="oc-name">{{ node.label }}</div>
+                @if (node.data.head) {
+                  <div class="oc-lead"><span class="avatar">{{ initialsOf(node.data.head) }}</span>{{ node.data.head }}</div>
+                }
+                @if (node.data.count !== null) { <div class="oc-count">{{ node.data.count }} {{ i18n.t('chart.members') }}</div> }
+              </div>
+            </ng-template>
+          </p-organizationchart>
+        </div>
+      }
 
       @if (tree().length === 0) { <p class="muted" data-testid="chart-empty">{{ i18n.t('chart.empty') }}</p> }
       <ul class="tree" data-testid="chart-tree">
@@ -65,21 +86,17 @@ interface TeamNode extends ChartTeam {
       <section class="card narrow">
         <h2>{{ i18n.t('chart.createTitle') }}</h2>
         <form (ngSubmit)="create()" novalidate>
-          <label>{{ i18n.t('chart.teamName') }} <input name="teamName" data-testid="team-name" [(ngModel)]="newName" /></label>
+          <label>{{ i18n.t('chart.teamName') }} <input pInputText name="teamName" data-testid="team-name" [(ngModel)]="newName" /></label>
           <label>{{ i18n.t('chart.parent') }}
-            <select name="teamParent" data-testid="team-parent" [(ngModel)]="newParent">
-              <option [ngValue]="null">{{ i18n.t('chart.topLevel') }}</option>
-              @for (t of flat(); track t.id) { <option [ngValue]="t.id">{{ indent(t) }}{{ t.name }}</option> }
-            </select>
+            <p-select name="teamParent" data-testid="team-parent" [options]="parentOptions()" optionLabel="label" optionValue="value"
+              [(ngModel)]="newParent" appendTo="body" fluid />
           </label>
           <label>{{ i18n.t('chart.head') }}
-            <select name="teamHead" data-testid="team-head" [(ngModel)]="newHead">
-              <option [ngValue]="null">{{ i18n.t('chart.chooseHead') }}</option>
-              @for (m of members(); track m.userId) { <option [ngValue]="m.userId">{{ m.name }} ({{ m.email }})</option> }
-            </select>
+            <p-select name="teamHead" data-testid="team-head" [options]="personOptions()" optionLabel="label" optionValue="value"
+              [(ngModel)]="newHead" [placeholder]="i18n.t('chart.chooseHead')" [filter]="true" appendTo="body" fluid />
           </label>
           <p class="muted">{{ i18n.t('chart.headNote') }}</p>
-          <button type="submit" data-testid="team-create">{{ i18n.t('chart.create') }}</button>
+          <button pButton type="submit" data-testid="team-create">{{ i18n.t('chart.create') }}</button>
         </form>
       </section>
     }
@@ -87,33 +104,33 @@ interface TeamNode extends ChartTeam {
     <ng-template #teamTpl let-t>
       <li class="team" [attr.data-testid]="'team-' + t.name">
         <div class="team-head">
-          <strong>{{ t.name }}</strong>
-          <span class="muted">· {{ i18n.t('chart.head') }}:</span>
-          <span [attr.data-testid]="'team-head-' + t.name">{{ nameOf(t.headUserId) }}</span>
+          <span class="team-name">{{ t.name }}</span>
+          <span class="team-count">{{ membersOf(t.id).length }} {{ i18n.t('chart.members') }}</span>
+          <span class="spacer"></span>
+          <span class="team-lead">
+            <span class="avatar" aria-hidden="true">{{ initialsOf(nameOf(t.headUserId)) }}</span>
+            <span class="muted">{{ i18n.t('chart.head') }}</span>
+            <strong [attr.data-testid]="'team-head-' + t.name">{{ nameOf(t.headUserId) }}</strong>
+          </span>
         </div>
         @if (manager()) {
           <details class="team-manage">
             <summary [attr.data-testid]="'manage-' + t.name">{{ i18n.t('members.manage') }}</summary>
             <div class="row">
-              <input #rename [value]="t.name" [attr.data-testid]="'rename-input-' + t.name" />
-              <button type="button" class="secondary" [attr.data-testid]="'rename-' + t.name" (click)="patch(t.id, { name: rename.value })">{{ i18n.t('chart.rename') }}</button>
+              <input pInputText #rename [value]="t.name" [attr.data-testid]="'rename-input-' + t.name" />
+              <button pButton type="button" severity="secondary" [outlined]="true" [attr.data-testid]="'rename-' + t.name" (click)="patch(t.id, { name: rename.value })">{{ i18n.t('chart.rename') }}</button>
             </div>
             <div class="row">
-              <span>{{ i18n.t('chart.move') }}</span>
-              <select [attr.data-testid]="'parent-' + t.name" (change)="patch(t.id, { parentId: $any($event.target).value || null })">
-                <option value="" [selected]="t.parentId === null">{{ i18n.t('chart.topLevel') }}</option>
-                @for (p of flat(); track p.id) {
-                  @if (p.id !== t.id) { <option [value]="p.id" [selected]="p.id === t.parentId">{{ indent(p) }}{{ p.name }}</option> }
-                }
-              </select>
+              <span class="label">{{ i18n.t('chart.move') }}</span>
+              <p-select [attr.data-testid]="'parent-' + t.name" [attr.data-value]="t.parentId ?? ''" [options]="parentOptions(t.id)" optionLabel="label" optionValue="value"
+                [ngModel]="t.parentId" (onChange)="patch(t.id, { parentId: $event.value })" appendTo="body" />
             </div>
             <div class="row">
-              <span>{{ i18n.t('chart.changeHead') }}</span>
-              <select [attr.data-testid]="'head-' + t.name" (change)="setHead(t.id, $any($event.target).value)">
-                @for (m of members(); track m.userId) { <option [value]="m.userId" [selected]="m.userId === t.headUserId">{{ m.name }} ({{ m.email }})</option> }
-              </select>
+              <span class="label">{{ i18n.t('chart.changeHead') }}</span>
+              <p-select [attr.data-testid]="'head-' + t.name" [attr.data-value]="t.headUserId" [options]="personOptions()" optionLabel="label" optionValue="value"
+                [ngModel]="t.headUserId" (onChange)="setHead(t.id, $event.value)" [filter]="true" appendTo="body" />
             </div>
-            <button type="button" class="secondary" [attr.data-testid]="'delete-' + t.name" (click)="remove(t.id)">{{ i18n.t('chart.delete') }}</button>
+            <button pButton type="button" severity="danger" [text]="true" [attr.data-testid]="'delete-' + t.name" (click)="remove(t.id)">{{ i18n.t('chart.delete') }}</button>
           </details>
         }
         <ul class="people">
@@ -129,18 +146,18 @@ interface TeamNode extends ChartTeam {
 
     <ng-template #memberTpl let-m let-showHead="showHead">
       <li class="person" [attr.data-testid]="'chart-member-' + m.email">
-        <span>{{ m.name }}</span>
-        <app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" />
-        @if (m.headsTeamId) { <span class="role">{{ i18n.t('chart.head') }}: {{ teamName(m.headsTeamId) }}</span> }
-        <span class="muted">{{ m.hoursPerDay }} {{ i18n.t('chart.hours') }}</span>
+        <span class="avatar" aria-hidden="true">{{ initialsOf(m.name) }}</span>
+        <span class="name">{{ m.name }}</span>
+        @if (m.roles.admin) { <span class="role role--admin">{{ i18n.t('role.admin') }}</span> }
+        @if (m.roles.executive) { <span class="role role--executive">{{ i18n.t('role.executive') }}</span> }
+        @if (m.headsTeamId) { <span class="role role--head">{{ i18n.t('chart.head') }}: {{ teamName(m.headsTeamId) }}</span> }
+        <span class="hours-chip">{{ m.hoursPerDay }} {{ i18n.t('chart.hours') }}</span>
         @if (showHead) {
-          <span class="muted">· {{ i18n.t('chart.reportsTo') }}: <span [attr.data-testid]="'head-of-' + m.email">{{ headLabel(m.head) }}</span></span>
+          <span class="reports">{{ i18n.t('chart.reportsTo') }}: <span [attr.data-testid]="'head-of-' + m.email">{{ headLabel(m.head) }}</span></span>
         }
         @if (manager()) {
-          <select class="inline" [attr.data-testid]="'move-' + m.email" [attr.aria-label]="i18n.t('chart.moveMember')" (change)="place(m.userId, $any($event.target).value || null)">
-            <option value="" [selected]="m.teamId === null">{{ i18n.t('chart.outOfTeam') }}</option>
-            @for (t of flat(); track t.id) { <option [value]="t.id" [selected]="t.id === m.teamId">{{ indent(t) }}{{ t.name }}</option> }
-          </select>
+          <p-select class="inline push" size="small" [attr.data-testid]="'move-' + m.email" [attr.data-value]="m.teamId ?? ''" [ariaLabel]="i18n.t('chart.moveMember')"
+            [options]="moveOptions()" optionLabel="label" optionValue="value" [ngModel]="m.teamId" (onChange)="place(m.userId, $event.value)" appendTo="body" />
         }
       </li>
     </ng-template>
@@ -162,6 +179,41 @@ export class OrgChartComponent implements OnInit {
   protected readonly tree = computed(() => buildTree(this.teams()));
   protected readonly flat = computed(() => flatten(this.tree()));
   protected readonly noTeam = computed(() => this.members().filter((m) => m.teamId === null));
+
+  /** Options for the PrimeNG selects, kept as stable arrays so the selects do not rebuild on every check. */
+  private readonly allParents = computed(() => [
+    { label: this.i18n.t('chart.topLevel'), value: null as string | null },
+    ...this.flat().map((t) => ({ label: this.indent(t) + t.name, value: t.id as string | null })),
+  ]);
+  private readonly parentsExcluding = computed(
+    () => new Map(this.flat().map((t) => [t.id, this.allParents().filter((o) => o.value !== t.id)])),
+  );
+  protected readonly moveOptions = computed(() => [
+    { label: this.i18n.t('chart.outOfTeam'), value: null as string | null },
+    ...this.flat().map((t) => ({ label: this.indent(t) + t.name, value: t.id as string | null })),
+  ]);
+  protected readonly personOptions = computed(() => this.members().map((m) => ({ label: m.name + ' (' + m.email + ')', value: m.userId })));
+
+  /** Teams-only diagram for the overview (PrimeNG OrganizationChart), under the organisation name. */
+  protected readonly diagram = computed<TreeNode[]>(() => {
+    if (this.tree().length === 0) return [];
+    const toNode = (t: TeamNode): TreeNode => ({
+      label: t.name,
+      expanded: true,
+      data: { head: this.nameOf(t.headUserId), count: this.membersOf(t.id).length, root: false },
+      children: t.children.map(toNode),
+    });
+    return [{
+      label: this.session.organization()?.organizationName ?? '',
+      expanded: true,
+      data: { head: null, count: null, root: true },
+      children: this.tree().map(toNode),
+    }];
+  });
+
+  protected parentOptions(excludeTeamId?: string) {
+    return excludeTeamId ? (this.parentsExcluding().get(excludeTeamId) ?? this.allParents()) : this.allParents();
+  }
 
   protected newName = '';
   protected newParent: string | null = null;
@@ -191,6 +243,10 @@ export class OrgChartComponent implements OnInit {
 
   protected headLabel(head: Head): string {
     return head.kind === 'EXECUTIVES' ? this.i18n.t('chart.executives') : this.nameOf(head.userId);
+  }
+
+  protected initialsOf(name: string): string {
+    return initials(name);
   }
 
   protected indent(t: TeamNode): string {

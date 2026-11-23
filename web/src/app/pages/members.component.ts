@@ -2,7 +2,11 @@ import { Component, computed, inject, type OnInit, signal } from '@angular/core'
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
 import { apiError } from '../core/http';
+import { initials } from '../core/initials';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService, type MemberStatus, type OrgRoles } from '../core/session.service';
 import { browserTimeZone, formatDate } from '../core/trial';
@@ -36,41 +40,35 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 @Component({
   selector: 'app-members',
-  imports: [FormsModule, RoleBadgesComponent],
+  imports: [FormsModule, RoleBadgesComponent, ButtonModule, InputTextModule, TableModule],
   template: `
     <section class="card">
       <h1>{{ i18n.t('members.title') }} · {{ session.organization()?.organizationName }}</h1>
       @if (notice()) { <p class="muted" data-testid="members-notice">{{ notice() }}</p> }
       @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
 
-      <div class="table-wrap">
-        <table class="members" data-testid="members-table">
-          <thead>
+      <p-table [value]="members()" dataKey="userId" data-testid="members-table" styleClass="members-table" [tableStyle]="{ 'min-width': '64rem' }">
+          <ng-template #header>
             <tr>
-              <th>{{ i18n.t('members.name') }}</th>
+              <th pSortableColumn="name">{{ i18n.t('members.name') }} <p-sortIcon field="name" /></th>
               <th>{{ i18n.t('members.roles') }}</th>
-              <th>{{ i18n.t('signup.email') }}</th>
-              <th>{{ i18n.t('signup.phone') }}</th>
               <th>{{ i18n.t('members.status') }}</th>
               <th>{{ i18n.t('members.team') }}</th>
               <th>{{ i18n.t('members.hours') }}</th>
               @if (manager()) { <th>{{ i18n.t('members.manage') }}</th> }
             </tr>
-          </thead>
-          <tbody>
-            @for (m of members(); track m.userId) {
+          </ng-template>
+          <ng-template #body let-m>
               <tr [attr.data-testid]="'member-' + m.email">
-                <td>{{ m.name }}</td>
+                <td><span class="person-cell"><span class="avatar" aria-hidden="true">{{ initialsOf(m.name) }}</span><span><span class="name">{{ m.name }}</span><span class="email">{{ m.email }}</span><span class="email">{{ m.phone }}</span></span></span></td>
                 <td><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" /></td>
-                <td>{{ m.email }}</td>
-                <td>{{ m.phone }}</td>
                 <td [attr.data-testid]="'status-' + m.email">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</td>
                 <td [attr.data-testid]="'team-' + m.email">{{ teamName(m.teamId) }}</td>
                 <td>
                   @if (manager()) {
                     <span class="row">
-                      <input #hours class="hours" type="number" min="1" max="24" step="1" [value]="m.hoursPerDay" [attr.data-testid]="'hours-' + m.email" [attr.aria-label]="i18n.t('members.hours')" />
-                      <button type="button" class="secondary" [attr.data-testid]="'save-hours-' + m.email" (click)="setHours(m, hours)">{{ i18n.t('members.saveHours') }}</button>
+                      <input pInputText #hours class="hours" type="number" min="1" max="24" step="1" [value]="m.hoursPerDay" [attr.data-testid]="'hours-' + m.email" [attr.aria-label]="i18n.t('members.hours')" />
+                      <button pButton type="button" size="small" severity="secondary" [outlined]="true" [attr.data-testid]="'save-hours-' + m.email" (click)="setHours(m, hours)">{{ i18n.t('members.saveHours') }}</button>
                     </span>
                   } @else {
                     <span [attr.data-testid]="'hours-' + m.email">{{ m.hoursPerDay }}</span>
@@ -82,24 +80,22 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                     <label class="checkbox"><input type="checkbox" [checked]="m.roles.admin" [attr.data-testid]="'admin-' + m.email" (change)="setRole(m, 'admin', $any($event.target))" /> {{ i18n.t('role.admin') }}</label>
                     <label class="checkbox"><input type="checkbox" [checked]="m.roles.executive" [attr.data-testid]="'executive-' + m.email" (change)="setRole(m, 'executive', $any($event.target))" /> {{ i18n.t('role.executive') }}</label>
                     @if (m.status === 'ACTIVE') {
-                      <button type="button" class="secondary" [attr.data-testid]="'inactivate-' + m.email" (click)="setStatus(m, 'inactivate')">{{ i18n.t('members.inactivate') }}</button>
+                      <button pButton type="button" size="small" severity="danger" [text]="true" [attr.data-testid]="'inactivate-' + m.email" (click)="setStatus(m, 'inactivate')">{{ i18n.t('members.inactivate') }}</button>
                     } @else {
-                      <button type="button" class="secondary" [attr.data-testid]="'activate-' + m.email" (click)="setStatus(m, 'activate')">{{ i18n.t('members.activate') }}</button>
+                      <button pButton type="button" size="small" severity="success" [text]="true" [attr.data-testid]="'activate-' + m.email" (click)="setStatus(m, 'activate')">{{ i18n.t('members.activate') }}</button>
                     }
                   </td>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+          </ng-template>
+      </p-table>
     </section>
 
     @if (manager() || headsTeam()) {
       <section class="card narrow">
         <h2>{{ i18n.t('invite.title') }}</h2>
         <form (ngSubmit)="invite()" novalidate>
-          <label>{{ i18n.t('signup.email') }} <input type="email" name="inviteEmail" data-testid="invite-email" [(ngModel)]="inviteEmail" /></label>
+          <label>{{ i18n.t('signup.email') }} <input pInputText type="email" name="inviteEmail" data-testid="invite-email" [(ngModel)]="inviteEmail" /></label>
           @if (manager()) {
             <p class="muted">{{ i18n.t('invite.employeeAlways') }}</p>
             <label class="checkbox"><input type="checkbox" name="inviteAdmin" data-testid="invite-admin" [(ngModel)]="inviteAdmin" /> {{ i18n.t('role.admin') }}</label>
@@ -109,7 +105,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           }
           <p class="muted">{{ i18n.t('invite.noEmailSent') }}</p>
           @if (inviteError()) { <p class="error" data-testid="invite-error">{{ inviteError() }}</p> }
-          <button type="submit" data-testid="invite-submit">{{ i18n.t('invite.submit') }}</button>
+          <button pButton type="submit" data-testid="invite-submit">{{ i18n.t('invite.submit') }}</button>
         </form>
       </section>
     }
@@ -127,7 +123,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 <app-role-badges [admin]="p.roles.admin" [executive]="p.roles.executive" />
                 <div class="muted">{{ i18n.t('invite.expires') }}: {{ date(p.expiresAt) }}</div>
               </div>
-              <button type="button" class="secondary" [attr.data-testid]="'cancel-' + p.email" (click)="cancel(p.id)">{{ i18n.t('invite.cancel') }}</button>
+              <button pButton type="button" size="small" severity="secondary" [outlined]="true" [attr.data-testid]="'cancel-' + p.email" (click)="cancel(p.id)">{{ i18n.t('invite.cancel') }}</button>
             </li>
           }
         </ul>
@@ -181,6 +177,10 @@ export class MembersComponent implements OnInit {
       const inv = await firstValueFrom(this.http.get<{ invitations: PendingInvitation[] }>('/api/invitations'));
       this.pending.set(inv.invitations);
     }
+  }
+
+  protected initialsOf(name: string): string {
+    return initials(name);
   }
 
   protected teamName(teamId: string | null): string {

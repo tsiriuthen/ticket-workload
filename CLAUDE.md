@@ -7,6 +7,7 @@ ticket-workload/
   discovery/      client source (never edited), product brief, open questions
   requirements/   REQ-xxx-*/requirement.md (Thai) + review.md
   openspec/       specs = current behaviour, changes = work in progress (English)
+  docs/           traceability, and decisions/ for technical changes (hard rule 5)
   api/            Hapi modular monolith, Prisma, PostgreSQL with row-level security
   web/            Angular 20
   e2e/            Playwright tests tagged @REQ-xxx @AC-n
@@ -46,7 +47,9 @@ Do not start a step before the previous gate is met. If asked to skip ahead, say
 2. **Everything cites a source.** Brief and requirement lines cite intake ids (`B2`, `R6-Q3`); spec scenarios cite `Source: REQ-xxx AC-n`; tests are tagged `@REQ-xxx @AC-n`; code comments and migrations name the REQ where a rule is implemented. A conclusion the team drew is labelled *(สรุปของทีม)* until someone confirms it.
 3. **Never fill a gap.** A missing number, limit, wording or behaviour becomes a question. Offer options; never choose for the client.
 4. **Signed requirements are frozen.** After G1, `requirement.md` changes only through a new review round the BA asked for. Add a deny rule for it in `.claude/settings.json` when it is signed.
-5. **No code without a spec.** Code changes need an OpenSpec change that cites a signed requirement and has passed G2. A typo fix or dependency bump is the only exception, and the commit message says so.
+5. **No code without a spec.** Code changes need an OpenSpec change that cites a signed requirement and has passed G2. There are two exceptions, and the commit message names which one applies:
+   - a typo fix or dependency bump
+   - a **technical change that does not change behaviour**, such as look and feel, a UI kit or library, or a refactor. It needs a decision record `docs/decisions/NNNN-*.md` with the reason, the options considered and the effect on tests, and `Approved-by:` filled in by the tech lead. The full Playwright suite must pass unchanged in what it proves: locators may change to follow new components, assertions may not get weaker. If the change turns out to alter what a user can do or see in data, it is not technical: stop and write an OpenSpec change.
 6. **Tenant isolation is not optional.** Every table that holds organisation data has a row-level security policy, and the API connects as a role without BYPASSRLS. Each change that adds such a table has a test proving one organisation cannot read another's rows.
 7. **Respect module boundaries in the API.** A module imports only `src/shared`, itself and other modules' `contracts.ts`; cross-module effects go through events. The architecture test enforces this; never weaken it.
 8. **Additive migrations first.** Add in one release, remove in a later one.

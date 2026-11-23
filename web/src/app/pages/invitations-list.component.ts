@@ -4,12 +4,13 @@ import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
 import { formatDate } from '../core/trial';
 import { browserTimeZone } from '../core/trial';
+import { ButtonModule } from 'primeng/button';
 import { RoleBadgesComponent } from './role-badges.component';
 
 /** Invitations sent to the user's email, with accept and decline (REQ-002 BR-9, AC-2 to AC-4). */
 @Component({
   selector: 'app-invitations-list',
-  imports: [RoleBadgesComponent],
+  imports: [ButtonModule, RoleBadgesComponent],
   template: `
     @if (session.invitations().length > 0) {
       <section data-testid="my-invitations">
@@ -23,8 +24,8 @@ import { RoleBadgesComponent } from './role-badges.component';
                 <div class="muted">{{ i18n.t('invite.expires') }}: {{ date(inv.expiresAt) }}</div>
               </div>
               <div class="actions">
-                <button type="button" data-testid="invitation-accept" (click)="accept(inv.id)">{{ i18n.t('invite.accept') }}</button>
-                <button type="button" class="secondary" data-testid="invitation-decline" (click)="decline(inv.id)">{{ i18n.t('invite.decline') }}</button>
+                <button pButton type="button" data-testid="invitation-accept" (click)="accept(inv.id)">{{ i18n.t('invite.accept') }}</button>
+                <button pButton type="button" severity="secondary" [outlined]="true" data-testid="invitation-decline" (click)="decline(inv.id)">{{ i18n.t('invite.decline') }}</button>
               </div>
             </li>
           }

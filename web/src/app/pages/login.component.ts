@@ -3,6 +3,8 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import { SessionService } from '../core/session.service';
 
 /**
@@ -11,15 +13,15 @@ import { SessionService } from '../core/session.service';
  */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ButtonModule, InputTextModule, ReactiveFormsModule, RouterLink],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('login.title') }}</h1>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label>{{ i18n.t('signup.email') }} <input data-testid="login-email" type="email" formControlName="email" autocomplete="username" /></label>
-        <label>{{ i18n.t('signup.password') }} <input data-testid="login-password" type="password" formControlName="password" autocomplete="current-password" /></label>
+        <label>{{ i18n.t('signup.email') }} <input pInputText data-testid="login-email" type="email" formControlName="email" autocomplete="username" /></label>
+        <label>{{ i18n.t('signup.password') }} <input pInputText data-testid="login-password" type="password" formControlName="password" autocomplete="current-password" /></label>
         @if (error()) { <p class="error" data-testid="login-error">{{ error() }}</p> }
-        <button type="submit" data-testid="login-submit" [disabled]="busy()">{{ i18n.t('login.submit') }}</button>
+        <button pButton type="submit" data-testid="login-submit" [disabled]="busy()">{{ i18n.t('login.submit') }}</button>
       </form>
       <p>{{ i18n.t('login.noAccount') }} <a routerLink="/signup" data-testid="to-signup">{{ i18n.t('login.toSignup') }}</a></p>
     </section>

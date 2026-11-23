@@ -56,14 +56,26 @@ Do not start a step before the previous gate is met. If asked to skip ahead, say
 9. **Ask before anything destructive:** `prisma migrate reset`, dropping data, force-push, deleting files outside the current change.
 10. **No secrets in files.** Use `.env` (git-ignored).
 
-## 4. Tools
+## 4. Web code structure
+
+- **Templates:** a component whose template is longer than about 30 lines keeps it in its own file, `xxx.component.html` (`templateUrl`), next to `xxx.component.ts`. Small components (badges, short notices) may keep an inline `template`.
+- **Styles:** global and split by area under `web/src/styles/`, imported in order from `src/styles.css`:
+  - `tokens.css`: design tokens only (global values, then semantic aliases). Components use the aliases, never raw values.
+  - `base.css`: element defaults inside `@layer base`, so PrimeNG's own styles win over them.
+  - `components.css`: shared pieces (cards, badges, roles, avatars, feedback, small-screen rules for them).
+  - one file per area for the rest: `shell.css` (sidebar, topbar, profile menu), `members.css`, `org-chart.css`, and a new file for each new feature area.
+  - Do not put page styles in component `styleUrl` files: PrimeNG dialogs, selects and popovers render under `body`, where encapsulated component styles cannot reach them.
+- **Stable test hooks:** anything a Playwright test touches has a `data-testid`; restyling or moving markup keeps it.
+- **Text:** every visible string lives in `src/app/core/messages.ts` in Thai and English.
+
+## 5. Tools
 
 - Intake rounds: `/ai-delivery-kit:client-intake` (form, rounds, verbatim export)
 - OpenSpec 1.13: `openspec list`, `openspec show <change>`, `openspec validate --all --strict`, `openspec archive <change>`; slash commands installed by `openspec init`
 - Every change also has `summary.th.md`, the spec in plain Thai for the BA/SA. The English spec is what developers build from; if the two disagree, that is a defect to fix before approval, not a choice
 - Requirement review: written by Claude in `requirements/REQ-xxx-*/review.md`, one section per round, ending `Status: READY` or `Status: NEEDS-INFO`. Review questions go into the intake form as a new round so the answers land in the source.
 
-## 5. How to verify your own work
+## 6. How to verify your own work
 
 - Specs: `openspec validate --all --strict`
 - API: `npm test` and `npm run typecheck` in `api/`; `npm run test:db` for row-level security, lockout and concurrency (needs the database from `api/db/init.sql`)
@@ -72,7 +84,7 @@ Do not start a step before the previous gate is met. If asked to skip ahead, say
 
 Report what you ran and what passed. If something could not be run, say so.
 
-## 6. Definition of done for a requirement
+## 7. Definition of done for a requirement
 
 - G1–G5 met
 - `docs/traceability.md` row complete with no gaps

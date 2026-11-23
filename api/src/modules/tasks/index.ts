@@ -19,7 +19,7 @@ export const tasksModule: AppModule = {
       const { organizationId, projectId, to, actorUserId } = event.payload;
       if (to !== 'CLOSED') return;
       await onceFor(event.id, 'tasks.cancel-on-project-close', organizationId, async (tx) => {
-        const open = await tx.ticket.findMany({ where: { organizationId, status: { not: 'CANCELLED' }, task: { projectId } } });
+        const open = await tx.ticket.findMany({ where: { organizationId, status: { notIn: ['CANCELLED', 'DONE'] }, task: { projectId } } }); // REQ-006 BR-22: done Tickets stay done
         const byTask = new Map<string, string[]>();
         for (const t of open) {
           const { count } = await tx.ticket.updateMany({ where: { id: t.id, status: t.status }, data: { status: 'CANCELLED' } });

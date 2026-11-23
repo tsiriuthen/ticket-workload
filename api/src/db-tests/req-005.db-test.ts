@@ -244,7 +244,7 @@ test('[REQ-005][AC-10] only the head of the assignee\'s team approves', async ()
   // head of team A is not involved: the Ticket is not even visible
   assert.equal((await call('POST', `/tickets/${t.id}/head-approve`, undefined, o.ha.orgToken)).status, 404);
   await step(t.id, 'head-approve', o.hb.orgToken);
-  assert.equal((await ticketOf(id, o.a1.orgToken, o.b1.id)).status, 'IN_PROGRESS');
+  assert.equal((await ticketOf(id, o.a1.orgToken, o.b1.id)).status, 'WAITING_START');
 });
 
 test('[REQ-005][AC-11] a direct head as Requester skips the head step', async () => {
@@ -253,7 +253,7 @@ test('[REQ-005][AC-11] a direct head as Requester skips the head step', async ()
   const t = await ticketOf(id, o.hb.orgToken, o.b1.id);
   await toHead(t.id, o.b1, o.hb);
   const d = await details(id, o.hb.orgToken);
-  assert.equal(d.tickets[0].status, 'IN_PROGRESS');
+  assert.equal(d.tickets[0].status, 'WAITING_START');
   assert.ok(d.history.some((h) => h.action === 'HEAD_SKIPPED'));
 });
 
@@ -282,7 +282,7 @@ test('[REQ-005][AC-13] the first executive decides; the second cannot decide aga
   const t1 = await ticketOf(one, o.a1.orgToken, o.hb.id);
   await toHead(t1.id, o.hb, o.a1);
   await step(t1.id, 'head-approve', e1.orgToken);
-  assert.equal((await ticketOf(one, o.a1.orgToken, o.hb.id)).status, 'IN_PROGRESS');
+  assert.equal((await ticketOf(one, o.a1.orgToken, o.hb.id)).status, 'WAITING_START');
   assert.equal((await call('POST', `/tickets/${t1.id}/head-decline`, undefined, e2.orgToken)).status, 409);
 
   const two = await openTask(o, o.a1.orgToken, [o.hb.id]);
@@ -430,6 +430,7 @@ test('[REQ-005][AC-21] resending with an edit makes a new revision and leaves ot
   const khai = await ticketOf(id, o.a1.orgToken, o.b2.id);
   await toHead(kob.id, o.b1, o.a1);
   await step(kob.id, 'head-approve', o.hb.orgToken);
+  await step(kob.id, 'start', o.b1.orgToken); // REQ-005 v5 BR-16
   await step(khai.id, 'reject', o.b2.orgToken, { reason: 'Unclear' });
   await step(khai.id, 'resend', o.a1.orgToken, { details: 'Clearer details' });
   const d = await details(id, o.b1.orgToken);

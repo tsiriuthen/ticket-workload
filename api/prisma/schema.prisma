@@ -272,7 +272,7 @@ enum TaskPriority {
   URGENT
 }
 
-/// REQ-005 BR-21. Steps after IN_PROGRESS (Done and so on) come with REQ-006.
+/// REQ-005 BR-21 (v5) and REQ-006 BR-23.
 enum TicketStatus {
   WAITING_ESTIMATE
   REJECTED
@@ -282,6 +282,11 @@ enum TicketStatus {
   SENT_BACK
   IN_PROGRESS
   CANCELLED
+  WAITING_START
+  SUBMITTED
+  RECHECK
+  DONE
+  WAITING_TRANSFER
 }
 
 enum TaskParticipantRole {
@@ -289,6 +294,8 @@ enum TaskParticipantRole {
   ASSIGNEE
   FORMER_ASSIGNEE
   HEAD
+  /// asked to take a Ticket while the transfer waits (REQ-006 BR-15)
+  TRANSFER_TARGET
 }
 
 enum TaskHistoryAction {
@@ -305,6 +312,17 @@ enum TaskHistoryAction {
   REASSIGNED
   CANCELLED
   CANCELLED_BY_PROJECT_CLOSE
+  STARTED
+  SUBMITTED
+  ACCEPTED
+  RETURNED
+  RESTARTED
+  TRANSFER_REQUESTED
+  TRANSFER_ACCEPTED
+  TRANSFER_DECLINED
+  TRANSFER_CANCELLED
+  TICKETS_ADDED
+  MARKED_DONE
 }
 
 model Task {
@@ -318,6 +336,9 @@ model Task {
   details         String
   priority        TaskPriority      @default(NORMAL)
   dueAt           DateTime?         @db.Timestamptz(3)
+  /// Mark as Done by the Requester (REQ-006 BR-20)
+  markedDoneAt    DateTime?         @db.Timestamptz(3)
+  markedDoneBy    String?
   createdAt       DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
   revisions       TaskRevision[]
@@ -344,21 +365,30 @@ model TaskRevision {
 }
 
 model Ticket {
-  id                String       @id @default(uuid())
-  organizationId    String
-  taskId            String
-  assigneeUserId    String
-  status            TicketStatus @default(WAITING_ESTIMATE)
+  id                 String        @id @default(uuid())
+  organizationId     String
+  taskId             String
+  assigneeUserId     String
+  status             TicketStatus  @default(WAITING_ESTIMATE)
   /// total minutes, > 0 (REQ-005 BR-9, design T4)
-  estimateMinutes   Int?
-  estimatedRevision Int?
+  estimateMinutes    Int?
+  estimatedRevision  Int?
   /// true once any estimate was given; editing the Task is then closed (BR-8)
-  everEstimated     Boolean      @default(false)
+  everEstimated      Boolean       @default(false)
   /// rejection reason, or the head's optional reason when sending back
-  reason            String?
-  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
-  task              Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  reason             String?
+  /// latest start (REQ-006 BR-3) and Actual Finish (BR-6)
+  startedAt          DateTime?     @db.Timestamptz(3)
+  doneAt             DateTime?     @db.Timestamptz(3)
+  /// latest solution (BR-4) and Recheck note (BR-7); every one is also in the history
+  solution           String?
+  note               String?
+  /// while WAITING_TRANSFER: who is asked and the step to go back to (BR-12)
+  transferToUserId   String?
+  transferFromStatus TicketStatus?
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+  task               Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, assigneeUserId, status])
   @@index([organizationId, status])

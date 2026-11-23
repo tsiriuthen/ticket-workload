@@ -6,16 +6,22 @@ import { withOrg, type Tx } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { publish } from '../../shared/events/event-bus.ts';
 import { profilesOf } from '../accounts/contracts.ts';
-import { activeMemberIds, approvableMembers, canApproveFor } from '../organizations/contracts.ts';
+import { activeMemberIds, approvableMembers, canApproveFor, sameTeam } from '../organizations/contracts.ts';
 import { projectForTasks, projectLabels } from '../projects/contracts.ts';
 import {
   actorOf,
+  ALL_ACTIONS,
+  canAddTickets,
   canEditTask,
   checkAssignees,
   checkTaskFields,
+  checkText,
   estimateMinutes,
+  isLive,
   listFor,
+  MAX_NOTE_LENGTH,
   MAX_REASON_LENGTH,
+  MAX_SOLUTION_LENGTH,
   normaliseText,
   taskStatus,
   transition,
@@ -23,9 +29,17 @@ import {
   type TicketAction,
   type TicketStatus,
 } from './domain/tasks.ts';
-import { TICKET_CANCELLED, type TicketCancelledV1 } from './events.ts';
+import { TICKET_CANCELLED, TICKET_CHANGED, type TicketCancelledV1, type TicketChangedV1 } from './events.ts';
 
-// REQ-005: Tasks, Tickets, estimates, two-step approval, revisions, Todo and Follow up (design.md).
+// REQ-005 v5 and REQ-006: Tasks, Tickets, estimates, two-step approval, revisions, work, transfers, Todo and Follow up.
+
+/** Ticket statuses that are neither done nor cancelled (REQ-006 BR-19), for queries. */
+const NOT_LIVE: TicketStatus[] = ['CANCELLED', 'DONE'];
+
+/** A unique-index conflict: the person already has a live Ticket in the Task (REQ-005 BR-7, REQ-006 BR-17). */
+function duplicateAssignee(err: unknown): DomainError | null {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' ? new DomainError('ASSIGNEE_DUPLICATE', 400) : null;
+}
 
 const ID = Joi.string().max(64);
 const HEAD_DECISIONS: TaskHistoryAction[] = ['HEAD_APPROVED', 'HEAD_DECLINED'];
@@ -62,7 +76,7 @@ async function record(tx: Tx, task: { id: string; organizationId: string }, tick
   });
 }
 
-async function addParticipant(tx: Tx, task: { id: string; organizationId: string }, userId: string, role: 'REQUESTER' | 'ASSIGNEE' | 'FORMER_ASSIGNEE' | 'HEAD') {
+async function addParticipant(tx: Tx, task: { id: string; organizationId: string }, userId: string, role: 'REQUESTER' | 'ASSIGNEE' | 'FORMER_ASSIGNEE' | 'HEAD' | 'TRANSFER_TARGET') {
   await tx.taskParticipant.createMany({ data: [{ taskId: task.id, organizationId: task.organizationId, userId, role }], skipDuplicates: true });
 }
 
@@ -120,6 +134,34 @@ interface StepBody {
   details?: unknown;
   priority?: unknown;
   dueAt?: unknown;
+  solution?: unknown;
+  note?: unknown;
+}
+
+async function changedEvent(tx: Tx, ticket: LoadedTicket, assigneeUserId: string, actorUserId: string, action: TicketAction, to: TicketStatus) {
+  const payload: TicketChangedV1 = {
+    organizationId: ticket.organizationId,
+    taskId: ticket.taskId,
+    ticketId: ticket.id,
+    assigneeUserId,
+    actorUserId,
+    action,
+    from: ticket.status as TicketStatus,
+    to,
+    at: new Date().toISOString(),
+  };
+  await publish(tx, { organizationId: ticket.organizationId, type: TICKET_CHANGED, aggregateId: ticket.taskId, payload });
+}
+
+/** REQ-006 BR-10, BR-11: the person asked must be active, in the same team, not the Requester, with no live Ticket here. */
+async function checkTransferTarget(tx: Tx, org: string, me: string, task: LoadedTask, userId: string) {
+  if (!userId) throw new DomainError('ASSIGNEE_REQUIRED', 400);
+  if (userId === me) throw new DomainError('ASSIGNEE_DUPLICATE', 400);
+  if (userId === task.requesterUserId) throw new DomainError('ASSIGNEE_IS_REQUESTER', 400);
+  const team = await sameTeam(tx, org, me, userId);
+  if (team === 'NO_TEAM') throw new DomainError('TRANSFER_NO_TEAM', 400);
+  if (team === 'OTHER') throw new DomainError('TRANSFER_NOT_SAME_TEAM', 400);
+  if (task.tickets.some((t) => t.assigneeUserId === userId && isLive(t.status as TicketStatus))) throw new DomainError('ASSIGNEE_DUPLICATE', 400);
 }
 
 /** One Ticket step: who may press it, the next status, and what it writes (design, Rules in code and API). */
@@ -137,7 +179,13 @@ async function ticketStep(claims: OrgClaims, ticketId: string, action: TicketAct
     // Who presses it (BR-9 to BR-19); anyone not involved does not learn the Ticket exists (BR-25).
     const by = actorOf(action);
     const allowed =
-      by === 'ASSIGNEE' ? ticket.assigneeUserId === me : by === 'REQUESTER' ? task.requesterUserId === me : await canApproveFor(tx, org, me, ticket.assigneeUserId);
+      by === 'ASSIGNEE'
+        ? ticket.assigneeUserId === me
+        : by === 'REQUESTER'
+          ? task.requesterUserId === me
+          : by === 'TRANSFER_TARGET'
+            ? ticket.transferToUserId === me
+            : await canApproveFor(tx, org, me, ticket.assigneeUserId);
     if (!allowed) {
       if (!(await canRead(tx, org, me, task))) throw new DomainError('TICKET_NOT_FOUND', 404);
       throw new DomainError('TASK_FORBIDDEN', 403);
@@ -146,8 +194,10 @@ async function ticketStep(claims: OrgClaims, ticketId: string, action: TicketAct
     if (action !== 'CANCEL' && (await projectForTasks(tx, org, task.projectId)).closed) throw new DomainError('PROJECT_CLOSED', 409);
 
     const requesterIsHead = action === 'APPROVE_TIME' && (await canApproveFor(tx, org, task.requesterUserId, ticket.assigneeUserId));
-    const to = transition(ticket.status as TicketStatus, action, requesterIsHead);
+    const to = transition(ticket.status as TicketStatus, action, requesterIsHead, (ticket.transferFromStatus as TicketStatus | null) ?? null);
     if (!to) throw new DomainError('TICKET_STATE_CHANGED', 409);
+    let assignee = ticket.assigneeUserId;
+    const clearTransfer = { transferToUserId: null, transferFromStatus: null };
 
     switch (action) {
       case 'ESTIMATE': {
@@ -199,7 +249,7 @@ async function ticketStep(claims: OrgClaims, ticketId: string, action: TicketAct
         const userId = normaliseText(body.userId);
         if (!userId) throw new DomainError('ASSIGNEE_REQUIRED', 400);
         if (userId === task.requesterUserId) throw new DomainError('ASSIGNEE_IS_REQUESTER', 400);
-        if (userId === ticket.assigneeUserId || task.tickets.some((t) => t.assigneeUserId === userId && t.status !== 'CANCELLED')) {
+        if (userId === ticket.assigneeUserId || task.tickets.some((t) => t.assigneeUserId === userId && isLive(t.status as TicketStatus))) {
           throw new DomainError('ASSIGNEE_DUPLICATE', 400);
         }
         if (!(await activeMemberIds(tx, org, [userId])).has(userId)) throw new DomainError('ASSIGNEE_NOT_ACTIVE', 400);
@@ -208,14 +258,71 @@ async function ticketStep(claims: OrgClaims, ticketId: string, action: TicketAct
         await addParticipant(tx, task, ticket.assigneeUserId, 'FORMER_ASSIGNEE'); // BR-25: still reads the Task
         await addParticipant(tx, task, userId, 'ASSIGNEE');
         await record(tx, task, ticket.id, me, 'REASSIGNED', { from: ticket.assigneeUserId, to: userId });
+        assignee = userId;
+        break;
+      }
+      case 'START':
+      case 'RESTART': // REQ-006 BR-2, BR-3, BR-8: every start is recorded anew
+        await compareAndSet(tx, ticket, { status: to, startedAt: now });
+        await record(tx, task, ticket.id, me, action === 'START' ? 'STARTED' : 'RESTARTED', { at: now.toISOString() });
+        break;
+      case 'SUBMIT': {
+        const solution = checkText(body.solution, MAX_SOLUTION_LENGTH); // REQ-006 BR-4
+        if (!solution.ok) throw solution.problem === 'REQUIRED' ? new DomainError('SOLUTION_REQUIRED', 400) : fieldError({ solution: 'TOO_LONG' });
+        await compareAndSet(tx, ticket, { status: to, solution: solution.text });
+        await record(tx, task, ticket.id, me, 'SUBMITTED', { solution: solution.text });
+        break;
+      }
+      case 'ACCEPT': // REQ-006 BR-6: Actual Finish is the moment of accepting
+        await compareAndSet(tx, ticket, { status: to, doneAt: now });
+        await record(tx, task, ticket.id, me, 'ACCEPTED', { at: now.toISOString() });
+        break;
+      case 'RETURN': {
+        const note = checkText(body.note, MAX_NOTE_LENGTH); // REQ-006 BR-7
+        if (!note.ok) throw note.problem === 'REQUIRED' ? new DomainError('NOTE_REQUIRED', 400) : fieldError({ note: 'TOO_LONG' });
+        await compareAndSet(tx, ticket, { status: to, note: note.text });
+        await record(tx, task, ticket.id, me, 'RETURNED', { note: note.text });
+        break;
+      }
+      case 'REQUEST_TRANSFER': {
+        const userId = normaliseText(body.userId);
+        await checkTransferTarget(tx, org, me, task, userId);
+        await compareAndSet(tx, ticket, { status: to, transferToUserId: userId, transferFromStatus: ticket.status });
+        await addParticipant(tx, task, userId, 'TRANSFER_TARGET'); // REQ-006 BR-15: reads the Task while asked
+        await record(tx, task, ticket.id, me, 'TRANSFER_REQUESTED', { to: userId, step: ticket.status });
+        break;
+      }
+      case 'ACCEPT_TRANSFER': {
+        // REQ-006 BR-12, BR-13: same estimate, no new approval; the new person starts again.
+        const from = ticket.assigneeUserId;
+        try {
+          await compareAndSet(tx, ticket, { status: to, assigneeUserId: me, startedAt: null, ...clearTransfer });
+        } catch (err) {
+          throw duplicateAssignee(err) ?? err;
+        }
+        await tx.taskParticipant.deleteMany({ where: { taskId: task.id, userId: { in: [from, me] }, role: { in: ['ASSIGNEE', 'TRANSFER_TARGET'] } } });
+        await addParticipant(tx, task, from, 'FORMER_ASSIGNEE'); // BR-15: reads only
+        await addParticipant(tx, task, me, 'ASSIGNEE');
+        await record(tx, task, ticket.id, me, 'TRANSFER_ACCEPTED', { from, to: me, step: to });
+        assignee = me;
+        break;
+      }
+      case 'DECLINE_TRANSFER':
+      case 'CANCEL_TRANSFER': {
+        const target = ticket.transferToUserId!;
+        await compareAndSet(tx, ticket, { status: to, ...clearTransfer });
+        await tx.taskParticipant.deleteMany({ where: { taskId: task.id, userId: target, role: 'TRANSFER_TARGET' } });
+        await record(tx, task, ticket.id, me, action === 'DECLINE_TRANSFER' ? 'TRANSFER_DECLINED' : 'TRANSFER_CANCELLED', { to: target });
         break;
       }
       case 'CANCEL':
-        await compareAndSet(tx, ticket, { status: to });
+        await compareAndSet(tx, ticket, { status: to, ...clearTransfer });
+        if (ticket.transferToUserId) await tx.taskParticipant.deleteMany({ where: { taskId: task.id, userId: ticket.transferToUserId, role: 'TRANSFER_TARGET' } });
         await record(tx, task, ticket.id, me, 'CANCELLED');
-        await cancelledEvent(tx, ticket, me, 'REQUESTER'); // BR-19, for REQ-008 (design T3)
+        await cancelledEvent(tx, ticket, me, 'REQUESTER'); // REQ-005 BR-19, for REQ-008 (design T3)
         break;
     }
+    await changedEvent(tx, ticket, assignee, me, action, to); // REQ-006 design T3, for REQ-008
     return { status: to };
   });
 }
@@ -228,16 +335,18 @@ async function actionsFor(tx: Tx, organizationId: string, userId: string, task: 
     userId,
     task.tickets.filter((t) => t.status === 'WAITING_HEAD').map((t) => t.assigneeUserId),
   );
-  const all: TicketAction[] = ['ESTIMATE', 'REJECT', 'APPROVE_TIME', 'DECLINE_TIME', 'HEAD_APPROVE', 'HEAD_DECLINE', 'RESEND', 'REASSIGN', 'CANCEL'];
   const out = new Map<string, TicketAction[]>();
   for (const t of task.tickets) {
     out.set(
       t.id,
-      all.filter((a) => {
+      ALL_ACTIONS.filter((a) => {
         if (closed && a !== 'CANCEL') return false;
-        if (transition(t.status as TicketStatus, a) === null) return false;
+        if (transition(t.status as TicketStatus, a, false, (t.transferFromStatus as TicketStatus | null) ?? null) === null) return false;
         const by = actorOf(a);
-        return by === 'ASSIGNEE' ? t.assigneeUserId === userId : by === 'REQUESTER' ? task.requesterUserId === userId : headFor.has(t.assigneeUserId);
+        if (by === 'ASSIGNEE') return t.assigneeUserId === userId;
+        if (by === 'REQUESTER') return task.requesterUserId === userId;
+        if (by === 'TRANSFER_TARGET') return t.transferToUserId === userId;
+        return headFor.has(t.assigneeUserId);
       }),
     );
   }
@@ -245,29 +354,38 @@ async function actionsFor(tx: Tx, organizationId: string, userId: string, task: 
 }
 
 interface ListRow {
-  ticketId: string;
+  /** TICKET: a Ticket waiting for the caller or followed; MARK_DONE: a Task of the caller showing all work done */
+  kind: 'TICKET' | 'MARK_DONE';
+  ticketId: string | null;
   taskId: string;
   title: string;
   priority: string;
   dueAt: Date | null;
   project: { id: string; code: string; name: string };
-  status: TicketStatus;
+  status: TicketStatus | null;
   taskStatus: string;
   requester: { userId: string; name: string };
-  assignee: { userId: string; name: string };
+  assignee: { userId: string; name: string } | null;
+  transferTo: { userId: string; name: string } | null;
   updatedAt: Date;
 }
 
-/** BR-23, BR-24: the caller's Todo or Follow up rows, newest change first. */
+/** REQ-005 BR-23, BR-24 and REQ-006 BR-25: the caller's Todo or Follow up rows, newest change first. */
 async function myList(claims: OrgClaims, which: 'TODO' | 'FOLLOW_UP'): Promise<ListRow[]> {
   const me = claims.sub;
   const org = claims.orgId;
-  const { rows, labels } = await withOrg(me, org, async (tx) => {
+  const { rows, toMark, labels } = await withOrg(me, org, async (tx) => {
     const tickets = await tx.ticket.findMany({
       where: {
         organizationId: org,
-        status: { not: 'CANCELLED' },
-        OR: [{ assigneeUserId: me }, { task: { requesterUserId: me } }, { task: { participants: { some: { userId: me, role: 'HEAD' } } } }, { status: 'WAITING_HEAD' }],
+        status: { notIn: NOT_LIVE },
+        OR: [
+          { assigneeUserId: me },
+          { transferToUserId: me },
+          { task: { requesterUserId: me } },
+          { task: { participants: { some: { userId: me, role: 'HEAD' } } } },
+          { status: 'WAITING_HEAD' },
+        ],
       },
       include: { task: { include: { tickets: { select: { status: true } } } } },
       orderBy: { updatedAt: 'desc' },
@@ -281,28 +399,74 @@ async function myList(claims: OrgClaims, which: 'TODO' | 'FOLLOW_UP'): Promise<L
     const rows = tickets.filter(
       (t) =>
         listFor(
-          { status: t.status as TicketStatus, requesterUserId: t.task.requesterUserId, assigneeUserId: t.assigneeUserId, decidedHeads: decidedByMe.has(t.id) ? [me] : [] },
+          {
+            status: t.status as TicketStatus,
+            requesterUserId: t.task.requesterUserId,
+            assigneeUserId: t.assigneeUserId,
+            decidedHeads: decidedByMe.has(t.id) ? [me] : [],
+            transferToUserId: t.transferToUserId,
+          },
           me,
           t.status === 'WAITING_HEAD' && headFor.has(t.assigneeUserId),
         ) === which,
     );
-    return { rows, labels: await projectLabels(tx, org, [...new Set(rows.map((r) => r.task.projectId))]) };
+    // REQ-006 BR-25, design T4: the Requester's Tasks whose Tickets are all done or cancelled, to press Mark as Done.
+    const toMark =
+      which === 'TODO'
+        ? await tx.task.findMany({
+            where: {
+              organizationId: org,
+              requesterUserId: me,
+              markedDoneAt: null,
+              tickets: { some: { status: 'DONE' }, none: { status: { notIn: NOT_LIVE } } },
+            },
+            orderBy: { updatedAt: 'desc' },
+          })
+        : [];
+    const projectIds = [...new Set([...rows.map((r) => r.task.projectId), ...toMark.map((t) => t.projectId)])];
+    return { rows, toMark, labels: await projectLabels(tx, org, projectIds) };
   });
-  const people = await profilesOf([...new Set(rows.flatMap((r) => [r.task.requesterUserId, r.assigneeUserId]))]);
+  const people = await profilesOf([
+    ...new Set([...rows.flatMap((r) => [r.task.requesterUserId, r.assigneeUserId, ...(r.transferToUserId ? [r.transferToUserId] : [])]), ...toMark.map((t) => t.requesterUserId)]),
+  ]);
   const person = (userId: string) => ({ userId, name: people.get(userId)?.name ?? '' });
-  return rows.map((t) => ({
-    ticketId: t.id,
-    taskId: t.taskId,
-    title: t.task.title,
-    priority: t.task.priority,
-    dueAt: t.task.dueAt,
-    project: { id: t.task.projectId, code: labels.get(t.task.projectId)?.code ?? '', name: labels.get(t.task.projectId)?.name ?? '' },
-    status: t.status as TicketStatus,
-    taskStatus: taskStatus(t.task.tickets.map((x) => x.status as TicketStatus)),
-    requester: person(t.task.requesterUserId),
-    assignee: person(t.assigneeUserId),
+  const project = (id: string) => ({ id, code: labels.get(id)?.code ?? '', name: labels.get(id)?.name ?? '' });
+  const marks: ListRow[] = toMark.map((t) => ({
+    kind: 'MARK_DONE',
+    ticketId: null,
+    taskId: t.id,
+    title: t.title,
+    priority: t.priority,
+    dueAt: t.dueAt,
+    project: project(t.projectId),
+    status: null,
+    taskStatus: 'ALL_DONE',
+    requester: person(t.requesterUserId),
+    assignee: null,
+    transferTo: null,
     updatedAt: t.updatedAt,
   }));
+  return [
+    ...marks,
+    ...rows.map((t) => ({
+      kind: 'TICKET' as const,
+      ticketId: t.id,
+      taskId: t.taskId,
+      title: t.task.title,
+      priority: t.task.priority,
+      dueAt: t.task.dueAt,
+      project: project(t.task.projectId),
+      status: t.status as TicketStatus,
+      taskStatus: taskStatus(
+        t.task.tickets.map((x) => x.status as TicketStatus),
+        t.task.markedDoneAt !== null,
+      ),
+      requester: person(t.task.requesterUserId),
+      assignee: person(t.assigneeUserId),
+      transferTo: t.transferToUserId ? person(t.transferToUserId) : null,
+      updatedAt: t.updatedAt,
+    })),
+  ];
 }
 
 const fieldsPayload = {
@@ -374,15 +538,21 @@ export const taskRoutes: ServerRoute[] = [
         const history = await tx.taskHistory.findMany({ where: { taskId: id, organizationId: claims.orgId }, orderBy: { at: 'desc' } });
         return { task, history, project, actions: await actionsFor(tx, claims.orgId, claims.sub, task, project.closed) };
       });
-      const ids = new Set<string>([task.requesterUserId, ...task.tickets.map((t) => t.assigneeUserId), ...history.map((x) => x.actorUserId).filter((x): x is string => !!x)]);
+      const ids = new Set<string>([
+        task.requesterUserId,
+        ...task.tickets.flatMap((t) => [t.assigneeUserId, ...(t.transferToUserId ? [t.transferToUserId] : [])]),
+        ...history.map((x) => x.actorUserId).filter((x): x is string => !!x),
+      ]);
       for (const x of history) {
         const d = x.details as { from?: unknown; to?: unknown; assignees?: unknown };
-        if (x.action === 'REASSIGNED') [d.from, d.to].forEach((u) => typeof u === 'string' && ids.add(u));
+        if (x.action === 'REASSIGNED' || x.action.startsWith('TRANSFER_')) [d.from, d.to].forEach((u) => typeof u === 'string' && ids.add(u));
         if (Array.isArray(d.assignees)) d.assignees.forEach((u) => typeof u === 'string' && ids.add(u));
       }
       const people = await profilesOf([...ids]);
       const person = (userId: string) => ({ userId, name: people.get(userId)?.name ?? '' });
       const isRequester = task.requesterUserId === claims.sub;
+      const statuses = task.tickets.map((t) => t.status as TicketStatus);
+      const status = taskStatus(statuses, task.markedDoneAt !== null);
       return {
         task: {
           id: task.id,
@@ -393,9 +563,13 @@ export const taskRoutes: ServerRoute[] = [
           details: task.details,
           priority: task.priority,
           dueAt: task.dueAt,
-          status: taskStatus(task.tickets.map((t) => t.status as TicketStatus)),
+          status,
           createdAt: task.createdAt,
+          markedDoneAt: task.markedDoneAt,
           canEdit: isRequester && !project.closed && canEditTask(task.tickets.map((t) => ({ status: t.status as TicketStatus, everEstimated: t.everEstimated }))),
+          // REQ-006 BR-16, BR-20
+          canAddTickets: isRequester && project.opensTasks && canAddTickets(statuses, task.markedDoneAt !== null),
+          canMarkDone: isRequester && status === 'ALL_DONE',
         },
         tickets: task.tickets.map((t) => ({
           id: t.id,
@@ -405,6 +579,12 @@ export const taskRoutes: ServerRoute[] = [
           estimatedRevision: t.estimatedRevision,
           newerRevision: t.estimatedRevision !== null && t.estimatedRevision < task.revision && t.status !== 'CANCELLED',
           reason: t.reason,
+          // REQ-006 BR-3, BR-4, BR-6, BR-7, BR-12
+          startedAt: t.startedAt,
+          doneAt: t.doneAt,
+          solution: t.solution,
+          note: t.note,
+          transferTo: t.transferToUserId ? person(t.transferToUserId) : null,
           actions: actions.get(t.id) ?? [],
         })),
         history: history.map((x) => ({ at: x.at, action: x.action, ticketId: x.ticketId, actor: x.actorUserId ? person(x.actorUserId) : null, details: x.details })),
@@ -464,7 +644,82 @@ export const taskRoutes: ServerRoute[] = [
   stepRoute('head-decline', 'HEAD_DECLINE', 'The head now declines: sent back (REQ-005 BR-17, design S5)', Joi.object({ reason: Joi.string().allow('').max(5_000) }).allow(null)),
   stepRoute('resend', 'RESEND', 'Resend a rejected or sent-back Ticket, optionally editing the Task (REQ-005 BR-8, BR-18, AC-15, AC-21)', Joi.object(fieldsPayload).allow(null)),
   stepRoute('reassign', 'REASSIGN', 'Give a rejected or sent-back Ticket to another member (REQ-005 BR-18, AC-16)', Joi.object({ userId: ID.required() })),
-  stepRoute('cancel', 'CANCEL', 'Requester cancels a Ticket at any step (REQ-005 BR-19, AC-17)'),
+  stepRoute('cancel', 'CANCEL', 'Requester cancels a Ticket at any step before done (REQ-005 BR-19, REQ-006 BR-24)'),
+  stepRoute('start', 'START', 'Assignee starts an approved Ticket; records the start time (REQ-006 BR-1 to BR-3)'),
+  stepRoute('submit', 'SUBMIT', 'Assignee submits with a solution of 1 to 500 characters (REQ-006 BR-4)', Joi.object({ solution: Joi.string().allow('').max(5_000) })),
+  stepRoute('accept', 'ACCEPT', 'Requester accepts: done, with Actual Finish (REQ-006 BR-6)'),
+  stepRoute('return', 'RETURN', 'Requester returns as Recheck with a note (REQ-006 BR-7)', Joi.object({ note: Joi.string().allow('').max(5_000) })),
+  stepRoute('restart', 'RESTART', 'Assignee restarts from Recheck; a new start (REQ-006 BR-8)'),
+  stepRoute('transfer', 'REQUEST_TRANSFER', 'Assignee asks a teammate to take the Ticket (REQ-006 BR-10 to BR-12)', Joi.object({ userId: ID.required() })),
+  stepRoute('transfer/accept', 'ACCEPT_TRANSFER', 'The person asked takes the Ticket (REQ-006 BR-12, BR-13)'),
+  stepRoute('transfer/decline', 'DECLINE_TRANSFER', 'The person asked declines (REQ-006 BR-12)'),
+  stepRoute('transfer/cancel', 'CANCEL_TRANSFER', 'Assignee cancels the transfer (REQ-006 BR-12)'),
+  {
+    method: 'POST',
+    path: '/tasks/{id}/tickets',
+    options: {
+      description: 'Requester adds Tickets to a Task that is neither done nor cancelled (REQ-006 BR-16 to BR-19, AC-7, AC-13)',
+      validate: { params: Joi.object({ id: ID.required() }), payload: Joi.object({ assigneeUserIds: Joi.array().items(ID).min(1).max(200).required() }) },
+    },
+    handler: async (request, h) => {
+      const claims = requireActiveMember(request);
+      const { id } = request.params as { id: string };
+      const { assigneeUserIds } = request.payload as { assigneeUserIds: string[] };
+      const problem = checkAssignees(assigneeUserIds, claims.sub);
+      if (problem) throw new DomainError(problem, 400);
+      try {
+        const added = await withOrg(claims.sub, claims.orgId, async (tx) => {
+          const found = await tx.task.findFirst({ where: { id, organizationId: claims.orgId }, select: { id: true } });
+          if (!found) throw new DomainError('TASK_NOT_FOUND', 404);
+          await lockTask(tx, id); // design: an added Ticket cannot race Mark as Done
+          const task = await loadTask(tx, claims.orgId, id);
+          if (task.requesterUserId !== claims.sub) {
+            if (!(await canRead(tx, claims.orgId, claims.sub, task))) throw new DomainError('TASK_NOT_FOUND', 404);
+            throw new DomainError('TASK_FORBIDDEN', 403);
+          }
+          if (!canAddTickets(task.tickets.map((t) => t.status as TicketStatus), task.markedDoneAt !== null)) throw new DomainError('TASK_CLOSED', 409);
+          if (!(await projectForTasks(tx, claims.orgId, task.projectId)).opensTasks) throw new DomainError('PROJECT_NOT_OPEN_FOR_TASKS', 409);
+          if (task.tickets.some((t) => assigneeUserIds.includes(t.assigneeUserId) && isLive(t.status as TicketStatus))) throw new DomainError('ASSIGNEE_DUPLICATE', 400);
+          const active = await activeMemberIds(tx, claims.orgId, assigneeUserIds);
+          if (assigneeUserIds.some((u) => !active.has(u))) throw new DomainError('ASSIGNEE_NOT_ACTIVE', 400);
+          await tx.ticket.createMany({ data: assigneeUserIds.map((assigneeUserId) => ({ organizationId: claims.orgId, taskId: id, assigneeUserId })) });
+          await tx.taskParticipant.createMany({
+            data: assigneeUserIds.map((userId) => ({ taskId: id, organizationId: claims.orgId, userId, role: 'ASSIGNEE' as const })),
+            skipDuplicates: true,
+          });
+          await record(tx, task, null, claims.sub, 'TICKETS_ADDED', { assignees: assigneeUserIds });
+          return assigneeUserIds.length;
+        });
+        return h.response({ added }).code(201);
+      } catch (err) {
+        throw duplicateAssignee(err) ?? err;
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/tasks/{id}/mark-done',
+    options: { description: 'Requester marks a Task done once all its work is done; final (REQ-006 BR-20, AC-14)', validate: { params: Joi.object({ id: ID.required() }) } },
+    handler: async (request) => {
+      const claims = requireActiveMember(request);
+      const { id } = request.params as { id: string };
+      return withOrg(claims.sub, claims.orgId, async (tx) => {
+        const found = await tx.task.findFirst({ where: { id, organizationId: claims.orgId }, select: { id: true } });
+        if (!found) throw new DomainError('TASK_NOT_FOUND', 404);
+        await lockTask(tx, id);
+        const task = await loadTask(tx, claims.orgId, id);
+        if (task.requesterUserId !== claims.sub) {
+          if (!(await canRead(tx, claims.orgId, claims.sub, task))) throw new DomainError('TASK_NOT_FOUND', 404);
+          throw new DomainError('TASK_FORBIDDEN', 403);
+        }
+        if (taskStatus(task.tickets.map((t) => t.status as TicketStatus), task.markedDoneAt !== null) !== 'ALL_DONE') throw new DomainError('TASK_NOT_ALL_DONE', 409);
+        const now = new Date();
+        await tx.task.update({ where: { id }, data: { markedDoneAt: now, markedDoneBy: claims.sub } });
+        await record(tx, task, null, claims.sub, 'MARKED_DONE');
+        return { status: 'DONE', markedDoneAt: now };
+      });
+    },
+  },
   {
     method: 'GET',
     path: '/me/todo',
@@ -485,12 +740,11 @@ export const taskRoutes: ServerRoute[] = [
       const claims = requireActiveMember(request);
       const { projectId } = request.query as { projectId: string };
       return withOrg(claims.sub, claims.orgId, async (tx) => {
-        const open = await tx.ticket.findMany({
-          where: { organizationId: claims.orgId, status: { not: 'CANCELLED' }, task: { projectId } },
-          select: { taskId: true },
-          distinct: ['taskId'],
+        // REQ-005 v5 BR-27: open = not marked done and not cancelled
+        const openTasks = await tx.task.count({
+          where: { organizationId: claims.orgId, projectId, markedDoneAt: null, tickets: { some: { status: { not: 'CANCELLED' } } } },
         });
-        return { openTasks: open.length };
+        return { openTasks };
       });
     },
   },

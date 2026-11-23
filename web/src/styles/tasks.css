@@ -23,6 +23,9 @@
 [data-testid='close-warning'] { flex-direction: column; align-items: stretch; margin-bottom: var(--space-4); }
 [data-testid='close-warning'] p { margin: 0; display: flex; align-items: center; gap: var(--space-2); }
 
+.ticket-text { margin: var(--space-2) 0 0; font-size: var(--text-sm); white-space: pre-wrap; }
+.ticket-text.warn { color: var(--color-feedback-warning-text); }
+
 @media (max-width: 640px) {
   .form-row { grid-template-columns: minmax(0, 1fr); }
 }

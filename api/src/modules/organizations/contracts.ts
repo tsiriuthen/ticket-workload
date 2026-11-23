@@ -105,3 +105,15 @@ export async function approvableMembers(tx: Tx, organizationId: string, approver
   }
   return out;
 }
+
+/**
+ * REQ-006 BR-10: a Ticket is transferred only between active members of the same team. A team head sits in the
+ * parent team (REQ-003), so a head and their own members are not the same team; a member without a team has none.
+ */
+export async function sameTeam(tx: Tx, organizationId: string, a: string, b: string): Promise<'SAME' | 'NO_TEAM' | 'OTHER'> {
+  const rows = await tx.membership.findMany({ where: { organizationId, userId: { in: [a, b] }, status: 'ACTIVE' }, select: { userId: true, teamId: true } });
+  const from = rows.find((r) => r.userId === a);
+  const to = rows.find((r) => r.userId === b);
+  if (!from?.teamId) return 'NO_TEAM';
+  return to?.teamId === from.teamId ? 'SAME' : 'OTHER';
+}

@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService, type Membership } from '../core/session.service';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import type { PackageOption } from './packages';
 
 /**
@@ -14,12 +16,12 @@ import type { PackageOption } from './packages';
  */
 @Component({
   selector: 'app-create-organization',
-  imports: [ReactiveFormsModule],
+  imports: [ButtonModule, InputTextModule, ReactiveFormsModule],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('create.title') }}</h1>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label>{{ i18n.t('create.name') }} <input data-testid="org-name" formControlName="name" /></label>
+        <label>{{ i18n.t('create.name') }} <input pInputText data-testid="org-name" formControlName="name" /></label>
         @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-name">{{ e }}</p> }
 
         <label>{{ i18n.t('create.description') }} <textarea data-testid="org-description" formControlName="description" rows="3"></textarea></label>
@@ -39,7 +41,7 @@ import type { PackageOption } from './packages';
         <p class="muted">{{ i18n.t('create.trialNote') }}</p>
         <p class="muted">{{ i18n.t('create.noPayment') }}</p>
         @if (formError()) { <p class="error" data-testid="form-error">{{ formError() }}</p> }
-        <button type="submit" data-testid="org-submit" [disabled]="busy()">{{ i18n.t('create.submit') }}</button>
+        <button pButton type="submit" data-testid="org-submit" [disabled]="busy()">{{ i18n.t('create.submit') }}</button>
       </form>
     </section>
   `,

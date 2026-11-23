@@ -6,6 +6,7 @@ import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
 import { browserTimeZone, formatDate, trialDaysLeft } from '../core/trial';
+import { ButtonModule } from 'primeng/button';
 import type { PackageOption, SubscriptionView } from './packages';
 
 /**
@@ -14,7 +15,7 @@ import type { PackageOption, SubscriptionView } from './packages';
  */
 @Component({
   selector: 'app-trial-status',
-  imports: [FormsModule],
+  imports: [ButtonModule, FormsModule],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('status.title') }} · {{ session.organization()?.organizationName }}</h1>
@@ -43,7 +44,7 @@ import type { PackageOption, SubscriptionView } from './packages';
                 }
               </select>
             </label>
-            <button type="submit" data-testid="change-package-submit" [disabled]="chosen === s.packageCode">{{ i18n.t('status.changeConfirm') }}</button>
+            <button pButton type="submit" data-testid="change-package-submit" [disabled]="chosen === s.packageCode">{{ i18n.t('status.changeConfirm') }}</button>
           </form>
         }
         @if (notice()) { <p class="muted" data-testid="change-notice">{{ notice() }}</p> }

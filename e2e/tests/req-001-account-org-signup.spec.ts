@@ -41,8 +41,8 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     for (const r of ['minLength', 'uppercase', 'digit', 'symbol']) {
       await expect(rule(r)).toHaveAttribute('data-state', 'fail');
     }
-    await expect(rule('lowercase')).toHaveCSS('color', 'rgb(31, 138, 76)'); // green
-    await expect(rule('uppercase')).toHaveCSS('color', 'rgb(194, 58, 58)'); // red
+    await expect(rule('lowercase')).toHaveCSS('color', 'rgb(4, 120, 87)'); // green: --color-feedback-success-text
+    await expect(rule('uppercase')).toHaveCSS('color', 'rgb(185, 28, 28)'); // red: --color-feedback-danger-text
 
     await page.getByTestId('signup-password').pressSequentially('A1!');
     for (const r of ['minLength', 'uppercase', 'lowercase', 'digit', 'symbol']) {

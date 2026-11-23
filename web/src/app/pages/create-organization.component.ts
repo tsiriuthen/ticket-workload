@@ -75,7 +75,12 @@ export class CreateOrganizationComponent implements OnInit {
       const r = await firstValueFrom(
         this.http.post<{ token: string; organization: { id: string; name: string } }>('/api/organizations', this.form.getRawValue()),
       );
-      const membership: Membership = { organizationId: r.organization.id, organizationName: r.organization.name, role: 'ORG_ADMIN' };
+      const membership: Membership = {
+        organizationId: r.organization.id,
+        organizationName: r.organization.name,
+        roles: { admin: true, executive: false },
+        status: 'ACTIVE',
+      };
       this.session.useOrganizationToken(r.token, membership);
       await this.session.loadMemberships();
       await this.router.navigate(['/status']);

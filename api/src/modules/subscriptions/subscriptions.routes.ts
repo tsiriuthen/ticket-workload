@@ -1,6 +1,6 @@
 import type { ServerRoute } from '@hapi/hapi';
 import Joi from 'joi';
-import { requireOrg, requireOrgAdmin } from '../../shared/auth/jwt.ts';
+import { requireActiveMember, requireOrgAdmin } from '../../shared/auth/jwt.ts';
 import { prisma, withOrg } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { canChangePackage, isInTrial } from './domain/trial.ts';
@@ -20,7 +20,7 @@ export const subscriptionRoutes: ServerRoute[] = [
     path: '/subscription',
     options: { description: 'Trial and package of the chosen organisation (REQ-001 AC-16)' },
     handler: async (request) => {
-      const claims = requireOrg(request);
+      const claims = requireActiveMember(request);
       const sub = await withOrg(claims.sub, claims.orgId, (tx) => tx.subscription.findUnique({ where: { organizationId: claims.orgId } }));
       if (!sub) throw new DomainError('SUBSCRIPTION_NOT_FOUND', 404);
       const pkg = await prisma.package.findUnique({ where: { code: sub.packageCode } });

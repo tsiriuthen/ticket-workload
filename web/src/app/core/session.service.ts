@@ -5,10 +5,33 @@ import { firstValueFrom } from 'rxjs';
 
 const STORAGE_KEY = 'tw.session';
 
+/** Extra roles beyond employee, which every member has (REQ-002 BR-1). */
+export interface OrgRoles {
+  admin: boolean;
+  executive: boolean;
+}
+
+export type MemberStatus = 'ACTIVE' | 'INACTIVE';
+
 export interface Membership {
   organizationId: string;
   organizationName: string;
-  role: 'ORG_ADMIN';
+  roles: OrgRoles;
+  status: MemberStatus;
+}
+
+/** An invitation sent to the user's own email (REQ-002 BR-9). */
+export interface MyInvitation {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  roles: OrgRoles;
+  expiresAt: string;
+}
+
+/** Admins and executives manage members (REQ-002 BR-6); an inactive member can do nothing (BR-17). */
+export function isManager(m: Membership | null): boolean {
+  return !!m && m.status === 'ACTIVE' && (m.roles.admin || m.roles.executive);
 }
 
 export interface Session {
@@ -22,7 +45,14 @@ export interface Session {
 function load(): Session | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
+    if (!raw) return null;
+    const session = JSON.parse(raw) as Session;
+    // A session saved before REQ-002 has the old single `role` and a token without roles: keep the login but
+    // drop the chosen organisation, so the user chooses again and gets a token with roles and status.
+    if (session.organization && !('roles' in session.organization && 'status' in session.organization)) {
+      return { ...session, organization: null };
+    }
+    return session;
   } catch {
     return null;
   }
@@ -55,6 +85,25 @@ export class SessionService {
     return r.organizations;
   }
 
+  /** Invitations sent to the user's email, pending and unexpired (REQ-002 AC-2, AC-3). */
+  readonly invitations = signal<MyInvitation[]>([]);
+
+  async loadInvitations(): Promise<MyInvitation[]> {
+    const r = await firstValueFrom(this.http.get<{ invitations: MyInvitation[] }>('/api/me/invitations'));
+    this.invitations.set(r.invitations);
+    return r.invitations;
+  }
+
+  async acceptInvitation(id: string): Promise<void> {
+    await firstValueFrom(this.http.post(`/api/me/invitations/${id}/accept`, {}));
+    await Promise.all([this.loadInvitations(), this.loadMemberships()]);
+  }
+
+  async declineInvitation(id: string): Promise<void> {
+    await firstValueFrom(this.http.post(`/api/me/invitations/${id}/decline`, {}));
+    await this.loadInvitations();
+  }
+
   /** Choose or switch organisation without logging in again (REQ-001 AC-10). */
   async choose(organizationId: string): Promise<void> {
     const r = await firstValueFrom(this.http.post<{ token: string; organization: Membership }>('/api/session/organization', { organizationId }));
@@ -69,8 +118,13 @@ export class SessionService {
 
   /** Where a logged-in user without a chosen organisation goes (REQ-001 AC-1, AC-10, AC-11). */
   async routeAfterLogin(): Promise<void> {
-    const list = await this.loadMemberships();
+    const [list] = await Promise.all([this.loadMemberships(), this.loadInvitations()]);
     await this.router.navigate([list.length === 0 ? '/welcome' : '/organizations/choose']);
+  }
+
+  /** Where to go after choosing: an inactive member sees only the inactive notice (REQ-002 BR-17, S1). */
+  homeFor(m: Membership): string {
+    return m.status === 'INACTIVE' ? '/inactive' : '/status';
   }
 
   logOut(): void {

@@ -34,7 +34,7 @@ import type { PackageOption, SubscriptionView } from './packages';
           <p>{{ i18n.t('status.effectiveFrom') }}: {{ date(s.packageEffectiveAt) }}</p>
         }
 
-        @if (s.inTrial && session.organization()?.role === 'ORG_ADMIN') {
+        @if (s.inTrial && session.organization()?.roles?.admin) {
           <form class="packages" (ngSubmit)="change()">
             <label>{{ i18n.t('status.change') }}
               <select data-testid="change-package" name="packageCode" [(ngModel)]="chosen">

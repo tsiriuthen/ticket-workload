@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { loggedInGuard, loggedOutGuard, organizationGuard } from './core/http';
+import { inactiveGuard, loggedInGuard, loggedOutGuard, organizationGuard } from './core/http';
 
 export const routes: Routes = [
   { path: 'signup', canActivate: [loggedOutGuard], loadComponent: () => import('./pages/signup.component').then((m) => m.SignupComponent) },
@@ -8,6 +8,8 @@ export const routes: Routes = [
   { path: 'organizations/choose', canActivate: [loggedInGuard], loadComponent: () => import('./pages/choose-organization.component').then((m) => m.ChooseOrganizationComponent) },
   { path: 'organizations/new', canActivate: [loggedInGuard], loadComponent: () => import('./pages/create-organization.component').then((m) => m.CreateOrganizationComponent) },
   { path: 'status', canActivate: [organizationGuard], loadComponent: () => import('./pages/trial-status.component').then((m) => m.TrialStatusComponent) },
+  { path: 'members', canActivate: [organizationGuard], loadComponent: () => import('./pages/members.component').then((m) => m.MembersComponent) },
+  { path: 'inactive', canActivate: [inactiveGuard], loadComponent: () => import('./pages/inactive.component').then((m) => m.InactiveComponent) },
   { path: '', pathMatch: 'full', redirectTo: 'status' },
   { path: '**', redirectTo: 'status' },
 ];

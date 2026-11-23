@@ -100,3 +100,14 @@ button.danger { background: var(--danger); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 label.checkbox { display: flex; flex-direction: row; gap: 8px; align-items: center; }
 label.checkbox input { width: auto; margin: 0; }
+
+/* REQ-002 members */
+.topbar nav { display: flex; gap: 12px; }
+.roles { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; }
+.role { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: #eef1f6; border: 1px solid var(--line); }
+.invitation { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; flex-wrap: wrap; }
+.invitation .actions { display: flex; gap: 8px; }
+.table-wrap { overflow-x: auto; }
+table.members { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.members th, table.members td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.manage { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }

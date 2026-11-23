@@ -91,7 +91,7 @@ export function accountRoutes(config: AppConfig): ServerRoute[] {
         const claims = claimsOf(request);
         const user = await prisma.user.findUnique({ where: { id: claims.sub }, select: { id: true, name: true, email: true } });
         if (!user) throw new DomainError('LOGIN_FAILED', 401);
-        return { user, organizationId: claims.orgId ?? null, role: claims.role ?? null };
+        return { user, organizationId: claims.orgId ?? null, roles: claims.roles ?? null, status: claims.status ?? null };
       },
     },
   ];

@@ -11,9 +11,11 @@ export type Tx = Prisma.TransactionClient;
  * set_config(..., true) is transaction-local, so the setting cannot leak to the next request
  * that reuses the pooled connection.
  */
-export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>, email = ''): Promise<T> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true)`;
+    // REQ-002: the invitee reads and answers invitations sent to their own email (policy invitation_own_email_*).
+    await tx.$executeRaw`SELECT set_config('app.user_email', ${email}, true)`;
     return fn(tx);
   });
 }

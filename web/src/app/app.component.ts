@@ -1,14 +1,20 @@
 import { Component, effect, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { I18nService } from './core/i18n.service';
 import { SessionService } from './core/session.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <header class="topbar">
       <a class="brand" routerLink="/">{{ i18n.t('app.name') }}</a>
+      @if (session.organization()?.status === 'ACTIVE') {
+        <nav>
+          <a routerLink="/status" routerLinkActive="active" data-testid="nav-status">{{ i18n.t('nav.status') }}</a>
+          <a routerLink="/members" routerLinkActive="active" data-testid="nav-members">{{ i18n.t('nav.members') }}</a>
+        </nav>
+      }
       <div class="spacer"></div>
       @if (session.organization(); as org) {
         <label class="tenant">
@@ -50,7 +56,8 @@ export class AppComponent {
   protected async switchTo(organizationId: string): Promise<void> {
     if (organizationId === this.session.organization()?.organizationId) return;
     await this.session.choose(organizationId);
+    const chosen = this.session.organization();
     // Full reload so no data of the previous organisation stays in memory.
-    window.location.assign('/status');
+    window.location.assign(chosen ? this.session.homeFor(chosen) : '/organizations/choose');
   }
 }

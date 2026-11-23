@@ -28,10 +28,26 @@ model User {
 }
 
 // ─────────────────────────── module: organizations ───────────────────────────
-// Row-level security on Organization and Membership (see migrations).
+// Row-level security on Organization, Membership and Invitation (see migrations).
 
+/// Deprecated by REQ-002 (expand step): roles now live in isAdmin/isExecutive. Kept in step for the
+/// previous release during a slot swap and dropped in a later change.
 enum OrgRole {
-  ORG_ADMIN // REQ-001 BR-13; other roles come with REQ-002/003
+  ORG_ADMIN // REQ-001 BR-13
+  MEMBER // REQ-002: a member who is not an admin
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE // REQ-002 BR-16
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  REPLACED // REQ-002 BR-14
 }
 
 model Organization {
@@ -41,18 +57,43 @@ model Organization {
   createdBy   String
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   memberships Membership[]
+  invitations Invitation[]
 }
 
+/// Every member is an employee (REQ-002 BR-1); admin and executive are extra roles.
 model Membership {
-  id             String       @id @default(uuid())
-  userId         String
-  organizationId String
-  role           OrgRole
-  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id              String       @id @default(uuid())
+  userId          String
+  organizationId  String
+  role            OrgRole // deprecated, see OrgRole
+  isAdmin         Boolean      @default(false) // REQ-002 BR-1, BR-4
+  isExecutive     Boolean      @default(false) // REQ-002 BR-1, BR-4
+  status          MemberStatus @default(ACTIVE) // REQ-002 BR-16
+  statusChangedAt DateTime?    @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
   @@index([organizationId])
+}
+
+/// REQ-002 BR-8 to BR-14. At most one PENDING invitation per (organizationId, email): partial unique index in the migration.
+model Invitation {
+  id               String           @id @default(uuid())
+  organizationId   String
+  organizationName String // shown to the invitee, who cannot read the organisation itself
+  email            String // lower-case and trimmed
+  withAdmin        Boolean          @default(false)
+  withExecutive    Boolean          @default(false)
+  invitedBy        String
+  status           InvitationStatus @default(PENDING)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime         @db.Timestamptz(3) // createdAt + 72 h (BR-10)
+  answeredAt       DateTime?        @db.Timestamptz(3)
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([email, status])
+  @@index([organizationId, status])
 }
 
 // ─────────────────────────── module: subscriptions ───────────────────────────

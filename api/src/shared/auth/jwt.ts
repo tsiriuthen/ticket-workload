@@ -5,22 +5,32 @@ import { DomainError } from '../errors.ts';
 export const JWT_ISSUER = 'ticket-workload';
 export const JWT_AUDIENCE = 'ticket-workload';
 
-export type OrgRole = 'ORG_ADMIN';
+/** Extra roles beyond employee, which every member has (REQ-002 BR-1). */
+export interface OrgRoles {
+  admin: boolean;
+  executive: boolean;
+}
+
+export type MemberStatus = 'ACTIVE' | 'INACTIVE';
 
 /**
  * Claims of a token. After login a token names only the account. Choosing an organisation issues a new
- * token that also carries orgId and the role there (REQ-001 BR-10, design T5).
+ * token that also carries orgId, the member's roles and status there (REQ-001 BR-10, design T5).
+ * Roles and status are read when the organisation is chosen, so a change takes effect on the next choice
+ * (REQ-002 BR-7, design T3).
  */
 export interface AccountClaims {
   sub: string;
   email: string;
   orgId?: string;
-  role?: OrgRole;
+  roles?: OrgRoles;
+  status?: MemberStatus;
 }
 
 export interface OrgClaims extends AccountClaims {
   orgId: string;
-  role: OrgRole;
+  roles: OrgRoles;
+  status: MemberStatus;
 }
 
 export async function registerJwtAuth(server: Server, secret: string): Promise<void> {
@@ -34,9 +44,11 @@ export async function registerJwtAuth(server: Server, secret: string): Promise<v
         return { isValid: false };
       }
       const credentials: AccountClaims = { sub: p.sub, email: String(p.email ?? '') };
-      if (typeof p.orgId === 'string' && typeof p.role === 'string') {
+      const roles = p.roles as Partial<OrgRoles> | undefined;
+      if (typeof p.orgId === 'string' && roles && (p.status === 'ACTIVE' || p.status === 'INACTIVE')) {
         credentials.orgId = p.orgId;
-        credentials.role = p.role as OrgRole;
+        credentials.roles = { admin: roles.admin === true, executive: roles.executive === true };
+        credentials.status = p.status;
       }
       return { isValid: true, credentials };
     },
@@ -57,20 +69,38 @@ export function claimsOf(request: Request): AccountClaims {
 }
 
 /**
- * Work features need a chosen organisation (REQ-001 BR-10, AC-10, AC-11).
+ * A chosen organisation (REQ-001 BR-10, AC-10, AC-11), active or inactive.
  * Responds 403 NO_ORGANIZATION_CHOSEN so the web app can send the user to the choose screen.
  */
 export function requireOrg(request: Request): OrgClaims {
   const claims = claimsOf(request);
-  if (!claims.orgId || !claims.role) {
+  if (!claims.orgId || !claims.roles || !claims.status) {
     throw new DomainError('NO_ORGANIZATION_CHOSEN', 403);
   }
   return claims as OrgClaims;
 }
 
-export function requireOrgAdmin(request: Request): OrgClaims {
+/** Every organisation feature needs an active member: an inactive one can do nothing (REQ-002 BR-17). */
+export function requireActiveMember(request: Request): OrgClaims {
   const claims = requireOrg(request);
-  if (claims.role !== 'ORG_ADMIN') {
+  if (claims.status !== 'ACTIVE') {
+    throw new DomainError('MEMBER_INACTIVE', 403);
+  }
+  return claims;
+}
+
+/** Invite, cancel, change roles, inactivate and reactivate: an active admin or executive (REQ-002 BR-6). */
+export function requireManager(request: Request): OrgClaims {
+  const claims = requireActiveMember(request);
+  if (!claims.roles.admin && !claims.roles.executive) {
+    throw new DomainError('MANAGER_REQUIRED', 403);
+  }
+  return claims;
+}
+
+export function requireOrgAdmin(request: Request): OrgClaims {
+  const claims = requireActiveMember(request);
+  if (!claims.roles.admin) {
     throw new DomainError('ORG_ADMIN_REQUIRED', 403);
   }
   return claims;

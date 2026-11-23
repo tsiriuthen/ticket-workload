@@ -39,13 +39,28 @@ export const loggedInGuard: CanActivateFn = () => {
 export const loggedOutGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   if (!session.isLoggedIn()) return true;
-  return inject(Router).createUrlTree([session.organization() ? '/status' : '/organizations/choose']);
+  const org = session.organization();
+  return inject(Router).createUrlTree([org ? session.homeFor(org) : '/organizations/choose']);
 };
 
-/** Work pages need a chosen organisation (REQ-001 BR-10, AC-10). */
+/**
+ * Work pages need a chosen organisation (REQ-001 BR-10, AC-10) and an active membership: an inactive
+ * member is sent to the inactive notice (REQ-002 BR-17, S1).
+ */
 export const organizationGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   const router = inject(Router);
   if (!session.isLoggedIn()) return router.createUrlTree(['/login']);
-  return session.organization() ? true : router.createUrlTree(['/organizations/choose']);
+  const org = session.organization();
+  if (!org) return router.createUrlTree(['/organizations/choose']);
+  return org.status === 'ACTIVE' ? true : router.createUrlTree(['/inactive']);
+};
+
+/** The inactive notice is only for an inactive membership. */
+export const inactiveGuard: CanActivateFn = () => {
+  const session = inject(SessionService);
+  const router = inject(Router);
+  const org = session.organization();
+  if (!org) return router.createUrlTree([session.isLoggedIn() ? '/organizations/choose' : '/login']);
+  return org.status === 'INACTIVE' ? true : router.createUrlTree(['/status']);
 };

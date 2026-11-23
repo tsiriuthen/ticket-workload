@@ -16,7 +16,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
   - two executives deciding at once (AC-13)
   - an edit racing an estimate, and two resends at once (distinct revisions)
   - a Ticket step after Close and before the close event lands (`PROJECT_CLOSED`)
-- [ ] 1.9 Architecture test: `tasks` reaches `organizations` and `projects` only through `contracts.ts` (the existing generic test covers it and passes); CI green on the pull request (G3)
+- [x] 1.9 Architecture test: `tasks` reaches `organizations` and `projects` only through `contracts.ts` (the existing generic test covers it and passes); CI green on develop, run 45255146532, merged without a pull request at the user request (G3)
 
 ## 2. web/
 - [x] 2.1 Sidebar items Todo and Follow up; Todo as the landing page (T7); both lists with the columns in design.md
@@ -30,6 +30,6 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 2.5 Thai and English text for all screens, statuses and errors; `src/styles/tasks.css`; templates in `.html` files
 
 ## 3. e2e (written per AC, run at final verification: CLAUDE.md G4)
-- [ ] 3.1 Test plan `e2e/specs/req-005-tasks-tickets.md` mapping AC-1 to AC-24 to tests
-- [ ] 3.2 `e2e/tests/req-005-tasks-tickets.spec.ts`, one test per AC tagged `@REQ-005 @AC-n`; API helpers for teams, Tasks and Ticket steps
-- [ ] 3.3 Add the REQ-005 section to `docs/traceability.md`
+- [x] 3.1 Test plan `e2e/specs/req-005-tasks-tickets.md` mapping AC-1 to AC-24 to tests
+- [x] 3.2 `e2e/tests/req-005-tasks-tickets.spec.ts`, one test per AC tagged `@REQ-005 @AC-n`; API helpers for teams, Tasks and Ticket steps
+- [x] 3.3 Add the REQ-005 section to `docs/traceability.md`

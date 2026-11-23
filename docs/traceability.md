@@ -99,3 +99,38 @@ Open items (do not block G4):
 - **Contract step:** a later change drops `Membership.role` (design, Data).
 - **Inactive members' past work:** that page comes with REQ-005/006 (BR-17).
 - **PDPA:** every member sees every member's email and phone (R9-Q11); check with OQ-4 before launch.
+
+## REQ-003 OrgChart, team heads and working hours per day
+
+- Requirement: [REQ-003](../requirements/REQ-003-org-chart/requirement.md), signed by the BA on 2026-11-23 (G1)
+- Change: [`req-003-org-chart`](../openspec/changes/req-003-org-chart/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Gate: **G4 passed** on 2026-11-23. Not archived yet (G5)
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `organizations/domain/org-chart.test.ts`; "db" is `api/src/db-tests/req-003.db-test.ts`; "e2e" is `e2e/tests/req-003-org-chart.spec.ts`. Routes are in `organizations/org-chart.routes.ts` unless noted; the page is `pages/org-chart.component.ts`.
+
+| AC | Spec (org-chart › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Teams › Admin or executive creates a team and a sub-team, each with a head | POST /teams · create form | db `[AC-1]` | `@AC-1` | db pass · e2e pass |
+| AC-2 | Teams › Employees cannot create teams; a team needs a head | `requireManager` · Joi `headUserId` required · form check | db `[AC-2]` | `@AC-2` | db pass · e2e pass |
+| AC-3 | Teams › A team with members or sub-teams cannot be deleted | DELETE /teams/{id} · `canDeleteTeam` · `TEAM_NOT_EMPTY` | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e pass |
+| AC-4 | Team heads › New head from another team moves to the parent team | PUT /teams/{id}/head · `placeHead` | unit `[AC-4]` · db `[AC-4]` | `@AC-4` | unit pass · db pass · e2e pass |
+| AC-5 | Team heads › A person can head only one team | `placeHead` · unique `(organizationId, headUserId)` · per-organisation advisory lock | unit `[AC-5]` · db `[AC-5]` · db concurrency (same head for two teams) | `@AC-5` | unit pass · db pass · e2e pass |
+| AC-6 | Team heads › Changing the head keeps the old head in the parent team | PUT /teams/{id}/head | db `[AC-6]` | `@AC-6` | db pass · e2e pass |
+| AC-7 | Who reports to whom › Top-level head reports to the executives | `headOf` → EXECUTIVES · "No team yet" section (S2) | unit `[AC-7]` · db `[AC-7]` | `@AC-7` | unit pass · db pass · e2e pass |
+| AC-8 | Heads stay until replaced | `canBeInactive` in `members.routes.ts` changeMember · `canMoveMember` · `HEAD_MUST_BE_REPLACED` | unit `[AC-8]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e pass |
+| AC-9 | Who reports to whom › No team → inviter until placed | accept sets `reportsToUserId` (`members.routes.ts`) · `headOf` | unit `[AC-9]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e pass |
+| AC-10 | Team membership › Moving a member changes their head | PUT /members/{userId}/team | db `[AC-10]` | `@AC-10` | db pass · e2e pass |
+| AC-11 | members › Inviting members (modified) › A head invites into their team, employee only | POST /invitations for heads, `Invitation.teamId` (`members.routes.ts`) · head invite form on Members | db `[AC-11]` | `@AC-11` | db pass · e2e pass |
+| AC-12 | Inactive members leave their team | inactivate clears `teamId`; activate sets `reportsToUserId` = actor (`members.routes.ts`) | db `[AC-12]` | `@AC-12` | db pass · e2e pass |
+| AC-13 | Working hours per day | PUT /members/{userId}/hours · `validHours` · CHECK 1–24 in the migration · hours column on Members | unit `[AC-13]` · db `[AC-13]` (API and database) | `@AC-13` | unit pass · db pass · e2e pass |
+| AC-14 | Chart for everyone | GET /org-chart (`requireActiveMember`) · page without controls for employees | db `[AC-14]` | `@AC-14` | db pass · e2e pass |
+| AC-15 | Isolation of the chart | RLS `team_current_org` · `withOrg` | db `[AC-15]` (API and direct queries, insert refused) | `@AC-15` (API) | db pass · e2e pass |
+
+Also checked:
+- **Expand step (CLAUDE.md rule 8):** the migration only adds things; `prisma migrate diff` shows no drift.
+- **Cycles:** a team cannot move under itself or a sub-team (`wouldCreateCycle`, unit and db), also when two moves race (db concurrency).
+- **S1:** moving a team moves its head to the new parent team, or to no team at the top level (db).
+- **Regression:** REQ-001 and REQ-002 still pass (34 db, 37 e2e).
+
+Found and fixed during G4:
+- **Test bugs only:** the AC-1 test picked form options by id although the form uses Angular `ngValue`, so it now picks by label; the AC-6 test looked for "Sales North" anywhere in the row, which the move dropdown also contains, so it now looks for the head badge text. No assertion was weakened and no app code changed.

@@ -1,0 +1,28 @@
+/* Tasks and Tickets (REQ-005): Todo, Follow up, Task details, the new-task dialog and the close warning */
+
+.page-head .hint { margin: var(--space-1) 0 0; }
+.page-head .push-right { margin-left: auto; }
+.empty { color: var(--color-text-tertiary); text-align: center; padding: var(--space-8) var(--space-4); }
+
+.task-table .p-datatable-thead > tr > th { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-tertiary); white-space: nowrap; }
+.task-table .p-datatable-tbody > tr > td { font-size: var(--text-sm); vertical-align: top; }
+.task-table .sub { margin-top: var(--space-1); }
+
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+
+.task-details { white-space: pre-wrap; margin: var(--space-4) 0; line-height: 1.6; }
+
+.ticket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.ticket { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.ticket-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.ticket-meta { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary); }
+.ticket-reason { font-style: italic; }
+.ticket .status-actions { margin-top: var(--space-3); padding-top: var(--space-3); }
+.ticket .warning-box.small { margin: var(--space-2) 0 0; }
+
+[data-testid='close-warning'] { flex-direction: column; align-items: stretch; margin-bottom: var(--space-4); }
+[data-testid='close-warning'] p { margin: 0; display: flex; align-items: center; gap: var(--space-2); }
+
+@media (max-width: 640px) {
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+}

@@ -28,7 +28,7 @@ async function openProjects(page: Page, email: string, orgName: string) {
   await logIn(page, email);
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${orgName}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await page.getByTestId('nav-projects').click();
   await expect(page).toHaveURL(/\/projects$/);
 }

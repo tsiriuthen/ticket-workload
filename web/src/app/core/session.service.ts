@@ -124,7 +124,7 @@ export class SessionService {
 
   /** Where to go after choosing: an inactive member sees only the inactive notice (REQ-002 BR-17, S1). */
   homeFor(m: Membership): string {
-    return m.status === 'INACTIVE' ? '/inactive' : '/status';
+    return m.status === 'INACTIVE' ? '/inactive' : '/todo'; // REQ-005 design T7: Todo is the landing page
   }
 
   logOut(): void {

@@ -9,6 +9,12 @@
     </button>
     </div>
     <nav>
+      <a routerLink="/todo" routerLinkActive="active" data-testid="nav-todo" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.todo') : null">
+        <i class="pi pi-inbox" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.todo') }}</span>
+      </a>
+      <a routerLink="/follow-up" routerLinkActive="active" data-testid="nav-follow-up" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.followUp') : null">
+        <i class="pi pi-eye" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.followUp') }}</span>
+      </a>
       <a routerLink="/status" routerLinkActive="active" data-testid="nav-status" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.status') : null">
         <i class="pi pi-chart-line" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.status') }}</span>
       </a>

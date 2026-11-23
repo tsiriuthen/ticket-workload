@@ -2,7 +2,7 @@ import { Component, computed, inject, input, type OnInit, signal } from '@angula
 import { HttpClient } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -12,6 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
+import { NewTaskDialogComponent } from './new-task-dialog.component';
 import { STATUS_SEVERITY, type HistoryEntry, type MemberOption, type Project, type StatusAction } from './projects.model';
 
 /**
@@ -21,7 +22,7 @@ import { STATUS_SEVERITY, type HistoryEntry, type MemberOption, type Project, ty
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, NewTaskDialogComponent],
   templateUrl: './project-detail.component.html',
 })
 export class ProjectDetailComponent implements OnInit {
@@ -29,6 +30,7 @@ export class ProjectDetailComponent implements OnInit {
   readonly id = input.required<string>();
   protected readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
   protected severityOf(status: string) {
     return STATUS_SEVERITY[status as keyof typeof STATUS_SEVERITY];
   }
@@ -46,6 +48,9 @@ export class ProjectDetailComponent implements OnInit {
   private readonly fieldCodes = signal<Record<string, string>>({});
   protected readonly error = computed(() => (this.errorCode() ? this.i18n.code('error', this.errorCode()!) : ''));
   protected readonly saved = signal(false);
+  /** REQ-005: open a Task here; closing with open Tasks asks first (BR-27). */
+  protected readonly creatingTask = signal(false);
+  protected readonly closeWarning = signal<number | null>(null);
 
   // dialogs
   protected readonly editing = signal(false);
@@ -90,8 +95,29 @@ export class ProjectDetailComponent implements OnInit {
     await this.reload();
   }
 
-  protected status(action: StatusAction): Promise<void> {
+  protected async status(action: StatusAction): Promise<void> {
+    if (action === 'CLOSE' && this.closeWarning() === null) {
+      const r = await firstValueFrom(this.http.get<{ openTasks: number }>(`/api/tasks/open-count?projectId=${this.id()}`));
+      if (r.openTasks > 0) {
+        this.closeWarning.set(r.openTasks);
+        return;
+      }
+    }
+    this.closeWarning.set(null);
     return this.act(firstValueFrom(this.http.post(`/api/projects/${this.id()}/status`, { action })));
+  }
+
+  protected closeWarningText(): string {
+    return this.i18n.t('tasks.closeWarning').replace('{n}', String(this.closeWarning() ?? 0));
+  }
+
+  protected opensTasks(): boolean {
+    const p = this.project();
+    return !!p && !p.archived && (p.status === 'IN_DEVELOPMENT' || p.status === 'ACTIVE');
+  }
+
+  protected async taskCreated(taskId: string): Promise<void> {
+    await this.router.navigate(['/tasks', taskId]);
   }
 
   protected archive(): Promise<void> {

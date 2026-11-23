@@ -4,6 +4,7 @@ import Joi from 'joi';
 import { requireActiveMember } from '../../shared/auth/jwt.ts';
 import { withOrg, type Tx } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
+import { publish } from '../../shared/events/event-bus.ts';
 import { profilesOf } from '../accounts/contracts.ts';
 import { activeMemberIds, memberAccess, organizationCode } from '../organizations/contracts.ts';
 import {
@@ -21,6 +22,7 @@ import {
   type Rights,
   type StatusAction,
 } from './domain/projects.ts';
+import { PROJECT_STATUS_CHANGED, type ProjectStatusChangedV1 } from './contracts.ts';
 
 // REQ-004: projects, positions, statuses, archive and history. REQ-001 v5 supplies the organisation code.
 
@@ -376,6 +378,8 @@ export const projectRoutes: ServerRoute[] = [
         if (to !== p.status) {
           await tx.project.update({ where: { id }, data: { status: to } });
           await record(tx, p, claims.sub, 'STATUS_CHANGED', { from: p.status, to, action });
+          const payload: ProjectStatusChangedV1 = { organizationId: claims.orgId, projectId: id, from: p.status, to, actorUserId: claims.sub, at: new Date().toISOString() };
+          await publish(tx, { organizationId: claims.orgId, type: PROJECT_STATUS_CHANGED, aggregateId: id, payload });
         }
         return { status: to };
       });

@@ -5,12 +5,25 @@
     <h1><span class="mono project-code" data-testid="detail-code">{{ p.code }}</span> {{ p.name }}</h1>
     <p-tag [value]="i18n.t($any('status.' + p.status))" [severity]="severityOf(p.status)" data-testid="detail-status" />
     @if (p.archived) { <p-tag severity="secondary" icon="pi pi-inbox" [value]="i18n.t('projects.archived')" data-testid="detail-archived" /> }
+    @if (opensTasks()) {
+      <button pButton type="button" icon="pi pi-plus" class="push-right" data-testid="project-new-task" (click)="creatingTask.set(true)">{{ i18n.t('tasks.new') }}</button>
+    }
   </div>
 
   @if (error()) { <p class="error" data-testid="detail-error">{{ error() }}</p> }
   @if (saved()) { <p class="notice" data-testid="detail-saved">{{ i18n.t('projects.saved') }}</p> }
   @if (p.ownerMissing) {
     <p class="warning-box" data-testid="detail-owner-missing"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ i18n.t('projects.ownerMissing') }}</p>
+  }
+
+  @if (closeWarning() !== null) {
+    <div class="warning-box" data-testid="close-warning">
+      <p><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ closeWarningText() }}</p>
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" data-testid="close-warning-cancel" (click)="closeWarning.set(null)">{{ i18n.t('projects.cancel') }}</button>
+        <button pButton type="button" severity="danger" data-testid="close-warning-confirm" (click)="status('CLOSE')">{{ i18n.t('tasks.closeConfirm') }}</button>
+      </div>
+    </div>
   }
 
   <div class="project-layout">
@@ -111,3 +124,5 @@
     </form>
   </p-dialog>
 }
+
+<app-new-task-dialog [(visible)]="creatingTask" [projectId]="id()" (created)="taskCreated($event)" />

@@ -19,7 +19,7 @@ async function openMembers(page: Page, email: string, orgName: string) {
   await logIn(page, email);
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${orgName}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await page.getByTestId('nav-members').click();
   await expect(page).toHaveURL(/\/members$/);
   await expect(page.getByTestId(`member-${email}`)).toBeVisible();
@@ -59,7 +59,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await page.getByTestId(`invitation-${org.name}`).getByTestId('invitation-accept').click();
     await expect(page).toHaveURL(/\/organizations\/choose$/);
     await page.getByTestId(`choose-${org.name}`).click();
-    await expect(page).toHaveURL(/\/status$/);
+    await expect(page).toHaveURL(/\/todo$/);
   });
 
   test('existing user sees the invitation after logging in', { tag: '@AC-3' }, async ({ page }) => {

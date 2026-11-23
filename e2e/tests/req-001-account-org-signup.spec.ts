@@ -19,7 +19,7 @@ async function fillSignUp(page: Page, o: { name?: string; email?: string; passwo
 async function chooseOrg(page: Page, name: string) {
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${name}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
 }
 
 test.describe('REQ-001 account sign-up, login and organisation creation', { tag: '@REQ-001' }, () => {
@@ -167,6 +167,8 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.getByTestId('package-sample-medium').check();
     await page.getByTestId('org-submit').click();
 
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.locator('h1')).toContainText(name);
     await expect(page.getByTestId('trial-days-left')).toHaveText('90');
@@ -189,6 +191,8 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.getByTestId('package-sample-large').check();
     await page.getByTestId('org-submit').click();
 
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.getByTestId('no-trial')).toHaveText('องค์กรนี้ไม่มี Trial');
     await expect(page.getByTestId('current-package')).toHaveText('Sample Large');
@@ -216,9 +220,11 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรกับรหัสคู่นี้ถูกใช้แล้ว');
 
     await create(name, 'ABCD'); // REQ-001 v5 BR-14: the same name with another code is allowed
-    await expect(page).toHaveURL(/\/status$/);
+    await expect(page).toHaveURL(/\/todo$/);
 
     await create(name.toLowerCase());
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.locator('h1')).toContainText(name.toLowerCase());
   });
@@ -312,7 +318,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     // The field holds at most 5 characters (maxlength), so "ABCDEF" cannot be typed; the API refuses it too (db test).
     await page.getByTestId('org-code').fill('abc');
     await page.getByTestId('org-submit').click();
-    await expect(page).toHaveURL(/\/status$/);
+    await expect(page).toHaveURL(/\/todo$/);
     const res = await api.call('GET', '/me/organizations', undefined, account.token);
     expect(res.status).toBe(200);
   });

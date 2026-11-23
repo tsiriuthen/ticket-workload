@@ -58,7 +58,7 @@ export class CreateOrganizationComponent implements OnInit {
       };
       this.session.useOrganizationToken(r.token, membership);
       await this.session.loadMemberships();
-      await this.router.navigate(['/status']);
+      await this.router.navigate(['/todo']);
     } catch (err) {
       const e = apiError(err);
       this.fieldCodes.set(e.details?.fields ?? {});

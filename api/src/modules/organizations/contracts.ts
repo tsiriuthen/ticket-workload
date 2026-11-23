@@ -1,4 +1,8 @@
 import type { Tx } from '../../shared/db.ts';
+import { headOf, type Head } from './domain/org-chart.ts';
+import { teamNodes } from './org-tree.ts';
+
+export type { Head } from './domain/org-chart.ts';
 
 /** Events and lookups the organizations module offers other modules. */
 
@@ -53,4 +57,51 @@ export async function activeMemberIds(tx: Tx, organizationId: string, userIds: s
     select: { userId: true },
   });
   return new Set(rows.map((r) => r.userId));
+}
+
+/*
+ * Lookups for the tasks module (REQ-005 head approval). They read the chart as it is inside the caller's
+ * transaction, so a member moved to another team is approved by the new head (REQ-005 BR-15).
+ */
+
+/** Who heads a member now (REQ-003): one person, or every active executive. */
+export async function headOfMember(tx: Tx, organizationId: string, userId: string): Promise<Head> {
+  const heads = await headsOf(tx, organizationId, [userId]);
+  return heads.get(userId) ?? { kind: 'EXECUTIVES' };
+}
+
+/** The head of each of these members, read in one go (for Todo lists). */
+export async function headsOf(tx: Tx, organizationId: string, userIds: string[]): Promise<Map<string, Head>> {
+  if (userIds.length === 0) return new Map();
+  const [teams, members] = await Promise.all([
+    teamNodes(tx, organizationId),
+    tx.membership.findMany({ where: { organizationId, userId: { in: userIds } }, select: { userId: true, teamId: true, reportsToUserId: true } }),
+  ]);
+  return new Map(members.map((m) => [m.userId, headOf(m, teams)]));
+}
+
+/**
+ * Whether `approverId` decides for `memberId` now: the member's head, or an active executive when the head is
+ * the executives (REQ-005 BR-12, BR-14). A member never decides for themself (REQ-005 design S2). The same check
+ * tells whether a Requester is the member's direct head (BR-13, design S1).
+ */
+export async function canApproveFor(tx: Tx, organizationId: string, approverId: string, memberId: string): Promise<boolean> {
+  if (approverId === memberId) return false;
+  const approver = await memberAccess(tx, organizationId, approverId);
+  if (!approver.active) return false;
+  const head = await headOfMember(tx, organizationId, memberId);
+  return head.kind === 'USER' ? head.userId === approverId : approver.executive;
+}
+
+/** Of these members, the ones `approverId` decides for now (one read for a whole Todo list). */
+export async function approvableMembers(tx: Tx, organizationId: string, approverId: string, memberIds: string[]): Promise<Set<string>> {
+  const approver = await memberAccess(tx, organizationId, approverId);
+  if (!approver.active) return new Set();
+  const heads = await headsOf(tx, organizationId, memberIds);
+  const out = new Set<string>();
+  for (const [memberId, head] of heads) {
+    if (memberId === approverId) continue;
+    if (head.kind === 'USER' ? head.userId === approverId : approver.executive) out.add(memberId);
+  }
+  return out;
 }

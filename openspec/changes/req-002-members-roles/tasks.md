@@ -33,7 +33,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 2.5 Thai and English text for all new screens and errors, and `npm run build` green
 
 ## 3. e2e
-- [ ] 3.1 Test plan `e2e/specs/req-002-members-roles.md` from the scenarios
-- [ ] 3.2 `e2e/tests/req-002-members-roles.spec.ts`, one test per AC tagged `@REQ-002 @AC-n`. AC-5 expiry is proved by unit and database tests (the server clock cannot move)
-- [ ] 3.3 Run `npx playwright test`: REQ-002 all green, and REQ-001 still green (G4)
-- [ ] 3.4 Add the REQ-002 section to `docs/traceability.md`
+- [x] 3.1 Test plan `e2e/specs/req-002-members-roles.md` from the scenarios
+- [x] 3.2 `e2e/tests/req-002-members-roles.spec.ts`, one test per AC tagged `@REQ-002 @AC-n`. AC-5 expiry is proved by unit and database tests (the server clock cannot move)
+- [x] 3.3 Run `npx playwright test`: REQ-002 all green, and REQ-001 still green (G4)
+- [x] 3.4 Add the REQ-002 section to `docs/traceability.md`

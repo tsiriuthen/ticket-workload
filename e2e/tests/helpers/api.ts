@@ -21,6 +21,12 @@ export function uniqueEmail(label: string): string {
 export interface Account {
   email: string;
   token: string;
+  id: string;
+}
+
+export interface Member extends Account {
+  /** Token for the organisation the member joined, issued after accepting (REQ-002). */
+  orgToken: string;
 }
 
 export interface Organization {
@@ -30,7 +36,7 @@ export interface Organization {
   trialGranted: boolean;
 }
 
-async function call(method: 'GET' | 'POST' | 'PUT', path: string, data?: unknown, token?: string) {
+async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data?: unknown, token?: string) {
   const ctx: APIRequestContext = await request.newContext({ baseURL: API_URL });
   const res = await ctx.fetch(path, { method, data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   const body = await res.json().catch(() => ({}));
@@ -53,7 +59,30 @@ export const api = {
       acceptedPolicy: true,
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    return { email, token: res.body.token };
+    return { email, token: res.body.token, id: res.body.user.id };
+  },
+
+  /** REQ-002: invite an email into the organisation of `orgToken`. */
+  async invite(orgToken: string, email: string, roles: { admin?: boolean; executive?: boolean } = {}) {
+    const res = await call('POST', '/invitations', { email, ...roles }, orgToken);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.invitation as { id: string; email: string; createdAt: string; expiresAt: string; roles: { admin: boolean; executive: boolean } };
+  },
+
+  /** REQ-002: choose an organisation; returns a token carrying the current roles and status. */
+  async choose(account: Account, organizationId: string): Promise<string> {
+    const res = await call('POST', '/session/organization', { organizationId }, account.token);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body.token;
+  },
+
+  /** REQ-002: sign up, get invited, accept and choose; the shortest way to an organisation member. */
+  async addMember(org: Organization, label: string, roles: { admin?: boolean; executive?: boolean } = {}): Promise<Member> {
+    const account = await api.signUp(label);
+    const inv = await api.invite(org.token, account.email, roles);
+    const acc = await call('POST', `/me/invitations/${inv.id}/accept`, undefined, account.token);
+    expect(acc.status, JSON.stringify(acc.body)).toBe(200);
+    return { ...account, orgToken: await api.choose(account, org.id) };
   },
 
   async createOrg(account: Account, name: string, packageCode = 'sample-small'): Promise<Organization> {

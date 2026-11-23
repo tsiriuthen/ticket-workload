@@ -47,3 +47,55 @@ Results, run 2026-11-23 on Windows with PostgreSQL 16:
 Open items (do not block G4):
 - **design.md I4:** should a locked account have its own message? Waiting for the BA.
 - **Display time zone:** the browser's for now, until there is a time-zone setting (team inference).
+
+## REQ-002 invite members, roles and inactive members
+
+- Requirement: [REQ-002](../requirements/REQ-002-members-roles/requirement.md), signed by the BA on 2026-11-23 (G1)
+- Change: [`req-002-members-roles`](../openspec/changes/req-002-members-roles/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Gate: **G4 verified**, waiting for `openspec archive` (G5)
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `organizations/domain/members.test.ts`; "db" is `api/src/db-tests/req-002.db-test.ts`; "e2e" is `e2e/tests/req-002-members-roles.spec.ts`.
+
+| AC | Spec (members › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Inviting members › Admin invites by email with the default employee role | POST/GET /invitations · `pages/members.component.ts` invite form and pending list | db `[AC-1]` | `@AC-1` | db pass · e2e pass |
+| AC-2 | Answering an invitation › New user signs up and accepts · organizations › Users without an organisation (modified) | GET /me/invitations, POST …/accept · `invitations-list.component.ts` on the welcome screen | db `[AC-2]` | `@AC-2` | db pass · e2e pass |
+| AC-3 | Answering an invitation › Existing user sees it after logging in | RLS `invitation_own_email_read` · `withUser` sets `app.user_email` | db `[AC-3]` | `@AC-3` | db pass · e2e pass |
+| AC-4 | Answering an invitation › Declined invitation gives no membership | POST …/decline | db `[AC-4]` | `@AC-4` | db pass · e2e pass |
+| AC-5 | Invitation expiry › expires at 72 hours | `invitationExpiry`, `isExpired` · expiry checked with the database clock on accept | unit `[AC-5]` (71 h / 72 h) · db `[AC-5]` | `@AC-5` (72 h window and expiry shown; the server clock cannot move) | unit pass · db pass · e2e pass |
+| AC-6 | Cancelling an invitation | DELETE /invitations/{id} · cancel button | db `[AC-6]` | `@AC-6` | db pass · e2e pass |
+| AC-7 | Inviting members › Executive can invite; plain employee cannot | `requireManager` · `canManageMembers` · invite form only for managers | unit `[AC-7]` · db `[AC-7]` | `@AC-7` | unit pass · db pass · e2e pass |
+| AC-8 | Repeated invitations › inviting an active member is refused | `decideInvite` → REFUSE_MEMBER · `ALREADY_MEMBER` | unit `[AC-8]` · db `[AC-8][AC-9]` | `@AC-8` | unit pass · db pass · e2e pass |
+| AC-9 | Repeated invitations › inviting an inactive member is refused | `decideInvite` → REFUSE_INACTIVE · `MEMBER_INACTIVE_REACTIVATE` | unit `[AC-9]` · db `[AC-8][AC-9]` | `@AC-9` | unit pass · db pass · e2e pass |
+| AC-10 | Repeated invitations › re-inviting replaces the pending invitation | `decideInvite` → REPLACE_PENDING · partial unique index on PENDING | unit `[AC-10]` · db `[AC-10]` · db concurrency (same email twice) | `@AC-10` | unit pass · db pass · e2e pass |
+| AC-11 | Roles › added role takes effect on the next organisation choice | PATCH /members/{id}/roles · token carries roles (design T3) | db `[AC-11]` | `@AC-11` | db pass · e2e pass |
+| AC-12 | Roles › executive can grant the admin role | `requireManager` on PATCH roles | db `[AC-12]` | `@AC-12` | db pass · e2e pass |
+| AC-13 | Always an active admin › last active admin cannot lose the role or be made inactive | `leavesNoActiveAdmin` · `lockAdmins` (`FOR UPDATE`, design T5) · checkbox reset on refusal | unit `[AC-13]` · db `[AC-13]` · db concurrency (mutual removal) | `@AC-13` | unit pass · db pass · e2e pass |
+| AC-14 | Always an active admin › one of two active admins can lose the role | same | unit `[AC-14]` · db `[AC-14]` | `@AC-14` | unit pass · db pass · e2e pass |
+| AC-15 | Roles › employee role cannot be removed | `removesEmployee` · `EMPLOYEE_ROLE_REQUIRED` · disabled checkbox | unit `[AC-15]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e pass |
+| AC-16 | Inactive members › inactive member stays listed and can do nothing | POST …/inactivate · `requireActiveMember` · `inactiveGuard` · `pages/inactive.component.ts` (S1) | db `[AC-16]` | `@AC-16` | db pass · e2e pass |
+| AC-17 | Inactive members › reactivated member gets previous roles back | POST …/activate | db `[AC-17]` | `@AC-17` | db pass · e2e pass |
+| AC-18 | Member list | GET /members · `accounts/contracts.ts` profilesOf (design T1) | db `[AC-18]` | `@AC-18` | db pass · e2e pass |
+| AC-19 | Isolation of members and invitations | RLS `invitation_current_org`, `membership_current_org` · `withOrg` | db `[AC-19]` (API and direct queries; a stranger cannot answer) | `@AC-19` (API) | db pass · e2e pass |
+
+Also checked:
+- **Expand step (CLAUDE.md rule 8):** the migration only adds things; `Membership.role` is kept and maintained. `prisma migrate diff` shows no drift.
+- **Module boundaries:** `organizations` reaches `accounts` only through `accounts/contracts.ts`; `architecture.test.ts` passes.
+- **Regression:** all REQ-001 tests still pass (13 db, 18 e2e).
+- **Race cases:** accept against cancel at the same time gives exactly one winner (db concurrency test).
+
+Found and fixed during G4:
+- **UI bug:** when removing the last admin was refused, the checkbox stayed unticked although the member was still admin. The members page now puts the box back on refusal (AC-13).
+- **Test bug:** the AC-10 locator also matched the pending-list container. Only the locator was fixed; no assertion changed.
+
+Results, run 2026-11-23 on Windows with PostgreSQL 16:
+- `api` `npm test`: 45 tests, 0 failures. `npm run typecheck`: clean
+- `api` `npm run test:db`: 34 tests, 0 failures (REQ-001 13 + REQ-002 21)
+- `web` `npm test`: 5 tests, 0 failures. `npm run build`: green
+- `e2e` `npx playwright test`: 37 passed (REQ-001 18 + REQ-002 19); with `--repeat-each=2`, 74 passed and 0 flaky
+- `openspec validate --all --strict`: passed
+
+Open items (do not block G4):
+- **Contract step:** a later change drops `Membership.role` (design, Data).
+- **Inactive members' past work:** that page comes with REQ-005/006 (BR-17).
+- **PDPA:** every member sees every member's email and phone (R9-Q11); check with OQ-4 before launch.

@@ -62,8 +62,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 @if (manager()) {
                   <td class="manage">
                     <label class="checkbox"><input type="checkbox" checked disabled [attr.data-testid]="'employee-' + m.email" /> {{ i18n.t('role.employee') }}</label>
-                    <label class="checkbox"><input type="checkbox" [checked]="m.roles.admin" [attr.data-testid]="'admin-' + m.email" (change)="setRole(m, 'admin', $any($event.target).checked)" /> {{ i18n.t('role.admin') }}</label>
-                    <label class="checkbox"><input type="checkbox" [checked]="m.roles.executive" [attr.data-testid]="'executive-' + m.email" (change)="setRole(m, 'executive', $any($event.target).checked)" /> {{ i18n.t('role.executive') }}</label>
+                    <label class="checkbox"><input type="checkbox" [checked]="m.roles.admin" [attr.data-testid]="'admin-' + m.email" (change)="setRole(m, 'admin', $any($event.target))" /> {{ i18n.t('role.admin') }}</label>
+                    <label class="checkbox"><input type="checkbox" [checked]="m.roles.executive" [attr.data-testid]="'executive-' + m.email" (change)="setRole(m, 'executive', $any($event.target))" /> {{ i18n.t('role.executive') }}</label>
                     @if (m.status === 'ACTIVE') {
                       <button type="button" class="secondary" [attr.data-testid]="'inactivate-' + m.email" (click)="setStatus(m, 'inactivate')">{{ i18n.t('members.inactivate') }}</button>
                     } @else {
@@ -155,14 +155,18 @@ export class MembersComponent implements OnInit {
     this.noticeKey.set(null);
   }
 
-  protected async setRole(m: Member, role: 'admin' | 'executive', value: boolean): Promise<void> {
+  protected async setRole(m: Member, role: 'admin' | 'executive', box: HTMLInputElement): Promise<void> {
     this.clearMessages();
+    const value = box.checked;
     try {
       await firstValueFrom(this.http.patch(`/api/members/${m.userId}/roles`, { [role]: value }));
       // BR-7: the member gets the new rights the next time they choose the organisation.
       this.noticeKey.set('members.roleChanged');
     } catch (err) {
       this.errorCode.set(apiError(err).code);
+      // The change was refused (e.g. last active admin, BR-5): put the box back, because reloading the same
+      // data does not reset a checkbox the user toggled.
+      box.checked = !value;
     }
     await this.reload();
   }

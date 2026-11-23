@@ -60,3 +60,16 @@ Every change to the tree runs inside a transaction holding a per-organisation lo
 | T1–T4 | Technical proposals in this file | All accepted by the tech lead |
 | S1 | Where a moved team's head goes | As proposed: to the new parent team, or to no team when the team becomes top-level (same rule as R14-Q3) |
 | S2 | Members without a team on the chart | As proposed: a separate "No team yet" section, each with their head |
+
+## Implementation notes (G3, 2026-11-23)
+Small choices made while coding, inside what the requirement and the decisions above allow:
+
+| # | Note |
+| --- | --- |
+| I1 | A head who is also an admin or executive invites as an admin or executive (roles allowed, no team), as the modified members spec says "a head who is neither". |
+| I2 | A head who is neither sees the invite form on Members but not the pending list, and cannot cancel invitations: that stays with admins and executives (REQ-002 BR-11, BR-15). |
+| I3 | The chart lists active members only. Inactive members have no team (BR-14), and they stay listed on Members. |
+| I4 | A member who is inactive cannot be placed in a team or made head (`MEMBER_INACTIVE`, 409): make them active first. |
+| I5 | Accepting an invitation whose team has since been deleted joins with no team; the person then reports to the inviter (BR-11). |
+| I6 | Every status change (inactivate, activate) and every accept also takes the per-organisation lock, before the admin row locks, so the lock order is the same everywhere. |
+| I7 | Error codes: `TEAM_NOT_FOUND`, `TEAM_NOT_EMPTY`, `TEAM_CYCLE`, `ALREADY_HEADS_A_TEAM`, `HEAD_MUST_BE_REPLACED`, `HEAD_INVITES_EMPLOYEE_ONLY`, `INVALID_HOURS`, with Thai and English text in the web app. |

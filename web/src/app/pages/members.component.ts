@@ -15,6 +15,8 @@ interface Member {
   phone: string;
   roles: OrgRoles & { employee: true };
   status: MemberStatus;
+  teamId: string | null;
+  hoursPerDay: number;
 }
 
 interface PendingInvitation {
@@ -29,6 +31,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Members of the chosen organisation (REQ-002). Everyone sees the list (BR-19); admins and executives also
  * invite, cancel invitations, change roles and make members inactive or active again (BR-6).
+ * REQ-003: the team and hours per day of each member (hours editable by admins and executives, BR-15), and the
+ * invite form for team heads, who invite into their own team with the employee role only (BR-13).
  */
 @Component({
   selector: 'app-members',
@@ -48,6 +52,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               <th>{{ i18n.t('signup.email') }}</th>
               <th>{{ i18n.t('signup.phone') }}</th>
               <th>{{ i18n.t('members.status') }}</th>
+              <th>{{ i18n.t('members.team') }}</th>
+              <th>{{ i18n.t('members.hours') }}</th>
               @if (manager()) { <th>{{ i18n.t('members.manage') }}</th> }
             </tr>
           </thead>
@@ -59,6 +65,17 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 <td>{{ m.email }}</td>
                 <td>{{ m.phone }}</td>
                 <td [attr.data-testid]="'status-' + m.email">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</td>
+                <td [attr.data-testid]="'team-' + m.email">{{ teamName(m.teamId) }}</td>
+                <td>
+                  @if (manager()) {
+                    <span class="row">
+                      <input #hours class="hours" type="number" min="1" max="24" step="1" [value]="m.hoursPerDay" [attr.data-testid]="'hours-' + m.email" [attr.aria-label]="i18n.t('members.hours')" />
+                      <button type="button" class="secondary" [attr.data-testid]="'save-hours-' + m.email" (click)="setHours(m, hours)">{{ i18n.t('members.saveHours') }}</button>
+                    </span>
+                  } @else {
+                    <span [attr.data-testid]="'hours-' + m.email">{{ m.hoursPerDay }}</span>
+                  }
+                </td>
                 @if (manager()) {
                   <td class="manage">
                     <label class="checkbox"><input type="checkbox" checked disabled [attr.data-testid]="'employee-' + m.email" /> {{ i18n.t('role.employee') }}</label>
@@ -78,18 +95,27 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       </div>
     </section>
 
-    @if (manager()) {
+    @if (manager() || headsTeam()) {
       <section class="card narrow">
         <h2>{{ i18n.t('invite.title') }}</h2>
         <form (ngSubmit)="invite()" novalidate>
           <label>{{ i18n.t('signup.email') }} <input type="email" name="inviteEmail" data-testid="invite-email" [(ngModel)]="inviteEmail" /></label>
-          <p class="muted">{{ i18n.t('invite.employeeAlways') }}</p>
-          <label class="checkbox"><input type="checkbox" name="inviteAdmin" data-testid="invite-admin" [(ngModel)]="inviteAdmin" /> {{ i18n.t('role.admin') }}</label>
-          <label class="checkbox"><input type="checkbox" name="inviteExecutive" data-testid="invite-executive" [(ngModel)]="inviteExecutive" /> {{ i18n.t('role.executive') }}</label>
+          @if (manager()) {
+            <p class="muted">{{ i18n.t('invite.employeeAlways') }}</p>
+            <label class="checkbox"><input type="checkbox" name="inviteAdmin" data-testid="invite-admin" [(ngModel)]="inviteAdmin" /> {{ i18n.t('role.admin') }}</label>
+            <label class="checkbox"><input type="checkbox" name="inviteExecutive" data-testid="invite-executive" [(ngModel)]="inviteExecutive" /> {{ i18n.t('role.executive') }}</label>
+          } @else {
+            <p class="muted" data-testid="invite-head-hint">{{ i18n.t('invite.headHint') }} ({{ teamName(headsTeam()) }})</p>
+          }
           <p class="muted">{{ i18n.t('invite.noEmailSent') }}</p>
           @if (inviteError()) { <p class="error" data-testid="invite-error">{{ inviteError() }}</p> }
           <button type="submit" data-testid="invite-submit">{{ i18n.t('invite.submit') }}</button>
         </form>
+      </section>
+    }
+
+    @if (manager()) {
+      <section class="card narrow">
 
         <h2>{{ i18n.t('invite.pendingTitle') }}</h2>
         @if (pending().length === 0) { <p class="muted" data-testid="pending-empty">{{ i18n.t('invite.pendingEmpty') }}</p> }
@@ -117,10 +143,13 @@ export class MembersComponent implements OnInit {
 
   protected readonly members = signal<Member[]>([]);
   protected readonly pending = signal<PendingInvitation[]>([]);
+  private readonly teams = signal<{ id: string; name: string }[]>([]);
+  /** The team the caller heads, if any (REQ-003 BR-13). */
+  protected readonly headsTeam = signal<string | null>(null);
   protected readonly manager = computed(() => isManager(this.session.organization()));
   private readonly errorCode = signal<string | null>(null);
   private readonly inviteErrorCode = signal<{ kind: 'error' | 'field'; code: string } | null>(null);
-  private readonly noticeKey = signal<'members.roleChanged' | 'invite.sent' | null>(null);
+  private readonly noticeKey = signal<'members.roleChanged' | 'invite.sent' | 'chart.saved' | null>(null);
   protected readonly error = computed(() => (this.errorCode() ? this.i18n.code('error', this.errorCode()!) : ''));
   protected readonly inviteError = computed(() => {
     const e = this.inviteErrorCode();
@@ -143,10 +172,33 @@ export class MembersComponent implements OnInit {
   private async reload(): Promise<void> {
     const list = await firstValueFrom(this.http.get<{ members: Member[] }>('/api/members'));
     this.members.set(list.members);
+    const chart = await firstValueFrom(
+      this.http.get<{ teams: { id: string; name: string }[]; members: { email: string; headsTeamId: string | null }[] }>('/api/org-chart'),
+    );
+    this.teams.set(chart.teams);
+    this.headsTeam.set(chart.members.find((m) => m.email === this.session.session()?.email)?.headsTeamId ?? null);
     if (this.manager()) {
       const inv = await firstValueFrom(this.http.get<{ invitations: PendingInvitation[] }>('/api/invitations'));
       this.pending.set(inv.invitations);
     }
+  }
+
+  protected teamName(teamId: string | null): string {
+    return teamId ? (this.teams().find((t) => t.id === teamId)?.name ?? '') : '';
+  }
+
+  protected async setHours(m: Member, input: HTMLInputElement): Promise<void> {
+    this.clearMessages();
+    // Send the number as typed; the API decides whether it is a whole number from 1 to 24 (BR-15).
+    const value = input.value.trim() === '' ? null : Number(input.value);
+    try {
+      await firstValueFrom(this.http.put(`/api/members/${m.userId}/hours`, { hoursPerDay: value }));
+      this.noticeKey.set('chart.saved');
+    } catch (err) {
+      this.errorCode.set(apiError(err).code);
+      input.value = String(m.hoursPerDay);
+    }
+    await this.reload();
   }
 
   private clearMessages(): void {

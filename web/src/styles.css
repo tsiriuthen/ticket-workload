@@ -111,3 +111,15 @@ label.checkbox input { width: auto; margin: 0; }
 table.members { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 table.members th, table.members td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.manage { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+
+/* REQ-003 OrgChart */
+ul.tree { list-style: none; padding-left: 0; margin: 8px 0; }
+ul.tree ul.tree { padding-left: 20px; border-left: 2px solid var(--line); margin-left: 6px; }
+li.team { margin: 8px 0; }
+.team-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+ul.people { list-style: none; padding-left: 12px; margin: 4px 0; }
+li.person { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 3px 0; }
+details.team-manage { margin: 4px 0 4px 12px; font-size: 0.9rem; }
+details.team-manage .row, span.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+details.team-manage input, details.team-manage select, select.inline { width: auto; max-width: 100%; }
+input.hours { width: 4.5rem; }

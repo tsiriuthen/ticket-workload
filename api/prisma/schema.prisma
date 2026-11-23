@@ -28,7 +28,7 @@ model User {
 }
 
 // ─────────────────────────── module: organizations ───────────────────────────
-// Row-level security on Organization, Membership and Invitation (see migrations).
+// Row-level security on Organization, Membership, Invitation and Team (see migrations).
 
 /// Deprecated by REQ-002 (expand step): roles now live in isAdmin/isExecutive. Kept in step for the
 /// previous release during a slot swap and dropped in a later change.
@@ -58,6 +58,26 @@ model Organization {
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   memberships Membership[]
   invitations Invitation[]
+  teams       Team[]
+}
+
+/// REQ-003: teams in any number of levels; every team has exactly one head, and a person heads at most one team.
+/// The head is an ordinary member of the parent team (Membership.teamId = parentId), or of no team at the top level.
+model Team {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  parentId       String? // null = top level (REQ-003 BR-1)
+  headUserId     String // REQ-003 BR-3, BR-5
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parent         Team?        @relation("TeamTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Team[]       @relation("TeamTree")
+  members        Membership[]
+  invitations    Invitation[]
+
+  @@unique([organizationId, headUserId])
+  @@index([organizationId, parentId])
 }
 
 /// Every member is an employee (REQ-002 BR-1); admin and executive are extra roles.
@@ -70,8 +90,12 @@ model Membership {
   isExecutive     Boolean      @default(false) // REQ-002 BR-1, BR-4
   status          MemberStatus @default(ACTIVE) // REQ-002 BR-16
   statusChangedAt DateTime?    @db.Timestamptz(3)
+  teamId          String? // REQ-003 BR-10: at most one team; null = no team
+  reportsToUserId String? // REQ-003 BR-11, BR-14: head while without a team (inviter or reactivator)
+  hoursPerDay     Int          @default(8) // REQ-003 BR-15: 1–24, CHECK in the migration
   createdAt       DateTime     @default(now()) @db.Timestamptz(3)
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  team            Team?        @relation(fields: [teamId], references: [id], onDelete: Restrict)
 
   @@unique([userId, organizationId])
   @@index([organizationId])
@@ -90,7 +114,9 @@ model Invitation {
   createdAt        DateTime         @default(now()) @db.Timestamptz(3)
   expiresAt        DateTime         @db.Timestamptz(3) // createdAt + 72 h (BR-10)
   answeredAt       DateTime?        @db.Timestamptz(3)
+  teamId           String? // REQ-003 BR-13: set when a head invites into their team
   organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  team             Team?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
 
   @@index([email, status])
   @@index([organizationId, status])

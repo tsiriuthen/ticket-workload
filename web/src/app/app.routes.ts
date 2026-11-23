@@ -9,6 +9,7 @@ export const routes: Routes = [
   { path: 'organizations/new', canActivate: [loggedInGuard], loadComponent: () => import('./pages/create-organization.component').then((m) => m.CreateOrganizationComponent) },
   { path: 'status', canActivate: [organizationGuard], loadComponent: () => import('./pages/trial-status.component').then((m) => m.TrialStatusComponent) },
   { path: 'members', canActivate: [organizationGuard], loadComponent: () => import('./pages/members.component').then((m) => m.MembersComponent) },
+  { path: 'org-chart', canActivate: [organizationGuard], loadComponent: () => import('./pages/org-chart.component').then((m) => m.OrgChartComponent) },
   { path: 'inactive', canActivate: [inactiveGuard], loadComponent: () => import('./pages/inactive.component').then((m) => m.InactiveComponent) },
   { path: '', pathMatch: 'full', redirectTo: 'status' },
   { path: '**', redirectTo: 'status' },

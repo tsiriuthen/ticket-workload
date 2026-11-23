@@ -6,14 +6,18 @@ import { bindOrg, withOrg, withUser, type Tx } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { profilesOf, userIdByEmail } from '../accounts/contracts.ts';
 import { normaliseEmail } from './domain/email.ts';
+import { canBeInactive } from './domain/org-chart.ts';
+import { lockOrgTree, teamNodes } from './org-tree.ts';
 import { decideInvite, invitationExpiry, isExpired, leavesNoActiveAdmin, legacyRole, removesEmployee, type MemberState } from './domain/members.ts';
 
 // REQ-002: invitations, roles, inactive members and the member list.
+// REQ-003 changes: heads invite into their team, inactive members leave their team, reactivated members report
+// to the reactivator, and the list shows team and hours per day.
 
 const EMAIL = Joi.string().trim().max(254).email({ tlds: { allow: false } }).required();
 
-function invitationView(i: { id: string; email: string; withAdmin: boolean; withExecutive: boolean; createdAt: Date; expiresAt: Date }) {
-  return { id: i.id, email: i.email, roles: { admin: i.withAdmin, executive: i.withExecutive }, createdAt: i.createdAt, expiresAt: i.expiresAt };
+function invitationView(i: { id: string; email: string; withAdmin: boolean; withExecutive: boolean; teamId: string | null; createdAt: Date; expiresAt: Date }) {
+  return { id: i.id, email: i.email, roles: { admin: i.withAdmin, executive: i.withExecutive }, teamId: i.teamId, createdAt: i.createdAt, expiresAt: i.expiresAt };
 }
 
 /** The organisation's admin memberships, locked so two changes cannot both remove "the other" admin (design T5). */
@@ -30,7 +34,8 @@ async function dbNow(tx: Tx): Promise<Date> {
 }
 
 /** Apply a role or status change to one member, keeping at least one active admin (BR-4, BR-5, BR-16, BR-18). */
-async function changeMember(tx: Tx, organizationId: string, userId: string, next: (m: MemberState) => MemberState) {
+async function changeMember(tx: Tx, organizationId: string, actorId: string, userId: string, next: (m: MemberState) => MemberState) {
+  await lockOrgTree(tx, organizationId); // REQ-003: a status change moves the member out of the tree
   const admins = await lockAdmins(tx, organizationId);
   const member = await tx.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } } });
   if (!member) throw new DomainError('MEMBER_NOT_FOUND', 404);
@@ -38,6 +43,12 @@ async function changeMember(tx: Tx, organizationId: string, userId: string, next
   const after = next(before);
   if (leavesNoActiveAdmin(admins, userId, after)) throw new DomainError('LAST_ACTIVE_ADMIN', 409);
   const statusChanged = after.status !== before.status;
+  // REQ-003 BR-9: a head stays until replaced. BR-14: inactive leaves the team; reactivated has no team and
+  // reports to the reactivator.
+  if (statusChanged && after.status === 'INACTIVE' && !canBeInactive(userId, await teamNodes(tx, organizationId))) {
+    throw new DomainError('HEAD_MUST_BE_REPLACED', 409);
+  }
+  const placement = !statusChanged ? {} : after.status === 'INACTIVE' ? { teamId: null } : { teamId: null, reportsToUserId: actorId };
   const updated = await tx.membership.update({
     where: { userId_organizationId: { userId, organizationId } },
     data: {
@@ -46,6 +57,7 @@ async function changeMember(tx: Tx, organizationId: string, userId: string, next
       role: legacyRole(after.isAdmin),
       status: after.status,
       ...(statusChanged ? { statusChangedAt: new Date() } : {}),
+      ...placement,
     },
   });
   return { userId, roles: { admin: updated.isAdmin, executive: updated.isExecutive }, status: updated.status };
@@ -73,6 +85,8 @@ export const memberRoutes: ServerRoute[] = [
             phone: p?.phone ?? '',
             roles: { employee: true, admin: r.isAdmin, executive: r.isExecutive },
             status: r.status,
+            teamId: r.teamId,
+            hoursPerDay: r.hoursPerDay,
           };
         }),
       };
@@ -94,7 +108,7 @@ export const memberRoutes: ServerRoute[] = [
       const change = request.payload as { admin?: boolean; executive?: boolean; employee?: boolean };
       if (removesEmployee(change)) throw new DomainError('EMPLOYEE_ROLE_REQUIRED', 400);
       return withOrg(claims.sub, claims.orgId, (tx) =>
-        changeMember(tx, claims.orgId, userId, (m) => ({
+        changeMember(tx, claims.orgId, claims.sub, userId, (m) => ({
           ...m,
           isAdmin: change.admin ?? m.isAdmin,
           isExecutive: change.executive ?? m.isExecutive,
@@ -109,7 +123,7 @@ export const memberRoutes: ServerRoute[] = [
     handler: async (request) => {
       const claims = requireManager(request);
       const { userId } = request.params as { userId: string };
-      return withOrg(claims.sub, claims.orgId, (tx) => changeMember(tx, claims.orgId, userId, (m) => ({ ...m, status: 'INACTIVE' })));
+      return withOrg(claims.sub, claims.orgId, (tx) => changeMember(tx, claims.orgId, claims.sub, userId, (m) => ({ ...m, status: 'INACTIVE' })));
     },
   },
   {
@@ -119,7 +133,7 @@ export const memberRoutes: ServerRoute[] = [
     handler: async (request) => {
       const claims = requireManager(request);
       const { userId } = request.params as { userId: string };
-      return withOrg(claims.sub, claims.orgId, (tx) => changeMember(tx, claims.orgId, userId, (m) => ({ ...m, status: 'ACTIVE' })));
+      return withOrg(claims.sub, claims.orgId, (tx) => changeMember(tx, claims.orgId, claims.sub, userId, (m) => ({ ...m, status: 'ACTIVE' })));
     },
   },
   {
@@ -152,17 +166,26 @@ export const memberRoutes: ServerRoute[] = [
     method: 'POST',
     path: '/invitations',
     options: {
-      description: 'Invite by email with optional admin and executive roles; no email is sent (REQ-002 BR-8, BR-12 to BR-14)',
+      description: 'Invite by email with optional admin and executive roles; a head invites into their team, employee only; no email is sent (REQ-002 BR-8, BR-12 to BR-14, REQ-003 BR-13)',
       validate: { payload: Joi.object({ email: EMAIL, admin: Joi.boolean().default(false), executive: Joi.boolean().default(false) }) },
     },
     handler: async (request, h) => {
-      const claims = requireManager(request);
+      const claims = requireActiveMember(request);
       const body = request.payload as { email: string; admin: boolean; executive: boolean };
+      const isManager = claims.roles.admin || claims.roles.executive;
       const email = normaliseEmail(body.email);
       const existingUserId = await userIdByEmail(email);
 
       const attempt = () =>
         withOrg(claims.sub, claims.orgId, async (tx) => {
+          // REQ-003 BR-13: a head who is neither admin nor executive invites into their own team, employee only.
+          let teamId: string | null = null;
+          if (!isManager) {
+            const headed = await tx.team.findFirst({ where: { organizationId: claims.orgId, headUserId: claims.sub } });
+            if (!headed) throw new DomainError('MANAGER_REQUIRED', 403);
+            if (body.admin || body.executive) throw new DomainError('HEAD_INVITES_EMPLOYEE_ONLY', 403);
+            teamId = headed.id;
+          }
           const member = existingUserId
             ? await tx.membership.findUnique({ where: { userId_organizationId: { userId: existingUserId, organizationId: claims.orgId } } })
             : null;
@@ -185,6 +208,7 @@ export const memberRoutes: ServerRoute[] = [
               email,
               withAdmin: body.admin,
               withExecutive: body.executive,
+              teamId,
               invitedBy: claims.sub,
               createdAt: now,
               expiresAt: invitationExpiry(now),
@@ -257,6 +281,7 @@ export const memberRoutes: ServerRoute[] = [
             // Checked above that the invitation is pending, unexpired and addressed to the caller; only then bind
             // the transaction to its organisation so the new membership passes the policy's WITH CHECK.
             await bindOrg(tx, inv.organizationId);
+            await lockOrgTree(tx, inv.organizationId); // REQ-003: the team cannot be deleted while we join it
             await tx.membership.create({
               data: {
                 userId: claims.sub,
@@ -264,6 +289,8 @@ export const memberRoutes: ServerRoute[] = [
                 isAdmin: inv.withAdmin,
                 isExecutive: inv.withExecutive,
                 role: legacyRole(inv.withAdmin),
+                teamId: inv.teamId, // REQ-003 BR-13: a head's invitation joins their team (null if it was deleted)
+                reportsToUserId: inv.invitedBy, // REQ-003 BR-11: no team → reports to the inviter
               },
             });
             return { organizationId: inv.organizationId, organizationName: inv.organizationName, roles: { admin: inv.withAdmin, executive: inv.withExecutive } };

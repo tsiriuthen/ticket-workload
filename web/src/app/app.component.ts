@@ -13,6 +13,7 @@ import { SessionService } from './core/session.service';
         <nav>
           <a routerLink="/status" routerLinkActive="active" data-testid="nav-status">{{ i18n.t('nav.status') }}</a>
           <a routerLink="/members" routerLinkActive="active" data-testid="nav-members">{{ i18n.t('nav.members') }}</a>
+          <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart">{{ i18n.t('nav.chart') }}</a>
         </nav>
       }
       <div class="spacer"></div>

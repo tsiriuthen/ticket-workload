@@ -260,3 +260,132 @@ model ProcessedEvent {
 
   @@id([eventId, consumer])
 }
+
+// ---------------------------------------------------------------------------
+// REQ-005 Tasks and Tickets (module tasks). Every table carries organizationId and is under FORCE RLS.
+// ---------------------------------------------------------------------------
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+/// REQ-005 BR-21. Steps after IN_PROGRESS (Done and so on) come with REQ-006.
+enum TicketStatus {
+  WAITING_ESTIMATE
+  REJECTED
+  WAITING_REQUESTER
+  HOLD
+  WAITING_HEAD
+  SENT_BACK
+  IN_PROGRESS
+  CANCELLED
+}
+
+enum TaskParticipantRole {
+  REQUESTER
+  ASSIGNEE
+  FORMER_ASSIGNEE
+  HEAD
+}
+
+enum TaskHistoryAction {
+  CREATED
+  EDITED
+  ESTIMATED
+  REJECTED
+  TIME_APPROVED
+  TIME_DECLINED
+  HEAD_APPROVED
+  HEAD_SKIPPED
+  HEAD_DECLINED
+  RESENT
+  REASSIGNED
+  CANCELLED
+  CANCELLED_BY_PROJECT_CLOSE
+}
+
+model Task {
+  id              String            @id @default(uuid())
+  organizationId  String
+  projectId       String
+  requesterUserId String
+  /// current revision; its fields are copied here for lists (REQ-005 BR-8a)
+  revision        Int               @default(1)
+  title           String
+  details         String
+  priority        TaskPriority      @default(NORMAL)
+  dueAt           DateTime?         @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  revisions       TaskRevision[]
+  tickets         Ticket[]
+  participants    TaskParticipant[]
+  history         TaskHistory[]
+
+  @@index([organizationId, projectId])
+}
+
+model TaskRevision {
+  taskId         String
+  organizationId String
+  revision       Int
+  title          String
+  details        String
+  priority       TaskPriority
+  dueAt          DateTime?    @db.Timestamptz(3)
+  createdBy      String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  task           Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, revision])
+}
+
+model Ticket {
+  id                String       @id @default(uuid())
+  organizationId    String
+  taskId            String
+  assigneeUserId    String
+  status            TicketStatus @default(WAITING_ESTIMATE)
+  /// total minutes, > 0 (REQ-005 BR-9, design T4)
+  estimateMinutes   Int?
+  estimatedRevision Int?
+  /// true once any estimate was given; editing the Task is then closed (BR-8)
+  everEstimated     Boolean      @default(false)
+  /// rejection reason, or the head's optional reason when sending back
+  reason            String?
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+  task              Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, assigneeUserId, status])
+  @@index([organizationId, status])
+  @@index([taskId])
+}
+
+model TaskParticipant {
+  taskId         String
+  organizationId String
+  userId         String
+  role           TaskParticipantRole
+  task           Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId, role])
+  @@index([organizationId, userId])
+}
+
+model TaskHistory {
+  id             String            @id @default(uuid())
+  taskId         String
+  ticketId       String?
+  organizationId String
+  at             DateTime          @default(now()) @db.Timestamptz(3)
+  actorUserId    String?
+  action         TaskHistoryAction
+  details        Json              @default("{}")
+  task           Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, at])
+}

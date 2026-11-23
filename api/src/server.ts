@@ -6,6 +6,7 @@ import { accountsModule } from './modules/accounts/index.ts';
 import { organizationsModule } from './modules/organizations/index.ts';
 import { projectsModule } from './modules/projects/index.ts';
 import { subscriptionsModule } from './modules/subscriptions/index.ts';
+import { tasksModule } from './modules/tasks/index.ts';
 import { registerJwtAuth } from './shared/auth/jwt.ts';
 import { prisma } from './shared/db.ts';
 import { DomainError } from './shared/errors.ts';
@@ -13,7 +14,7 @@ import { EventBus } from './shared/events/event-bus.ts';
 import type { AppModule } from './shared/module.ts';
 
 /** The modules this process runs. To extract one into a service, start another process with only that module. */
-export const MODULES: AppModule[] = [accountsModule, organizationsModule, subscriptionsModule, projectsModule];
+export const MODULES: AppModule[] = [accountsModule, organizationsModule, subscriptionsModule, projectsModule, tasksModule];
 
 export async function createServer(config: AppConfig, modules: AppModule[] = MODULES) {
   const server = Hapi.server({

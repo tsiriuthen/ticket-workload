@@ -18,7 +18,7 @@
 | [REQ-002](REQ-002-members-roles/requirement.md) | เชิญสมาชิกเข้าองค์กรและบทบาทในองค์กร (Login ทำไปแล้วใน REQ-001) | v3 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-002-members-roles`](../openspec/changes/archive/2026-11-23-req-002-members-roles/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
 | [REQ-003](REQ-003-org-chart/requirement.md) | OrgChart: ทีมหลายชั้น หัวหน้าทีม ใครอยู่ใต้ใคร หัวหน้าเชิญคนเข้าทีม และชั่วโมงทำงานต่อวัน (รับมาจาก REQ-002 ตาม R10-Q1, R11-Q3) | v3 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-003-org-chart`](../openspec/changes/archive/2026-11-23-req-003-org-chart/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate |
 | [REQ-004](REQ-004-projects/requirement.md) | โปรเจกต์และตำแหน่งในโปรเจกต์ | v6 · ลงนามแล้ว 2026-11-23 · **G1 ผ่าน** · spec: [`req-004-projects`](../openspec/changes/archive/2026-11-23-req-004-projects/proposal.md) อนุมัติแล้ว 2026-11-23 · **G5 ผ่าน** archive แล้ว 2026-11-23 · เสร็จครบทุก gate (e2e เขียนแล้ว รันตอนตรวจรวมก่อน release) |
-| REQ-005 | Task และ Ticket: เปิดและอนุมัติ | ยังไม่เริ่ม |
+| [REQ-005](REQ-005-tasks-tickets/requirement.md) | Task และ Ticket: เปิดงาน ประเมินเวลา และอนุมัติสองชั้น | v4 · ลงนามแล้ว 2026-11-24 · **G1 ผ่าน** · spec: [`req-005-tasks-tickets`](../openspec/changes/req-005-tasks-tickets/proposal.md) อนุมัติแล้ว 2026-11-24 · **G2 ผ่าน** · G3 โค้ดเสร็จ รอ PR และ CI |
 | REQ-006 | ทำงาน Submit และโอนงาน | ยังไม่เริ่ม |
 | REQ-007 | งานล้นและ Dashboard | ยังไม่เริ่ม |
 | REQ-008 | แจ้งเตือนในเว็บ | ยังไม่เริ่ม |
@@ -26,3 +26,4 @@
 | REQ-010 | หน้าจอสองภาษา | ยังไม่เริ่ม |
 | REQ-011 | แพ็กเกจ ราคา ขีดจำกัด และสิทธิ์หลังหมด Trial (แยกจาก REQ-001 ตาม R6-Q1) | ยังไม่เริ่ม |
 | REQ-012 | ระบบส่งอีเมล และลืมรหัสผ่าน (R6-Q6) | ยังไม่เริ่ม |
+| REQ-013 | ไฟล์แนบและ Comment ของ Task (แยกจาก REQ-005 ตาม R21-Q10) | ยังไม่เริ่ม · คำตอบที่ได้แล้ว: R20-Q4, R21-Q2, R21-Q6 |

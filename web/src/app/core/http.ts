@@ -62,5 +62,5 @@ export const inactiveGuard: CanActivateFn = () => {
   const router = inject(Router);
   const org = session.organization();
   if (!org) return router.createUrlTree([session.isLoggedIn() ? '/organizations/choose' : '/login']);
-  return org.status === 'INACTIVE' ? true : router.createUrlTree(['/status']);
+  return org.status === 'INACTIVE' ? true : router.createUrlTree(['/todo']);
 };

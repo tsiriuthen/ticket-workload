@@ -50,7 +50,7 @@ async function open(page: Page, email: string, orgName: string, nav: 'nav-chart'
   await logIn(page, email);
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${orgName}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await page.getByTestId(nav).click();
   await expect(page).toHaveURL(nav === 'nav-chart' ? /\/org-chart$/ : /\/members$/);
 }

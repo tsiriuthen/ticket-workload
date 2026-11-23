@@ -103,8 +103,8 @@ Open items (do not block G4):
 ## REQ-003 OrgChart, team heads and working hours per day
 
 - Requirement: [REQ-003](../requirements/REQ-003-org-chart/requirement.md), signed by the BA on 2026-11-23 (G1)
-- Change: [`req-003-org-chart`](../openspec/changes/req-003-org-chart/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
-- Gate: **G4 passed** on 2026-11-23. Not archived yet (G5)
+- Change: [`req-003-org-chart`](../openspec/changes/archive/2026-11-23-req-003-org-chart/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Gate: **G5 archived** on 2026-11-23. Current behaviour is in `openspec/specs/org-chart` and `openspec/specs/members`
 
 Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `organizations/domain/org-chart.test.ts`; "db" is `api/src/db-tests/req-003.db-test.ts`; "e2e" is `e2e/tests/req-003-org-chart.spec.ts`. Routes are in `organizations/org-chart.routes.ts` unless noted; the page is `pages/org-chart.component.ts`.
 

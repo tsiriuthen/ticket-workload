@@ -1,5 +1,5 @@
 // REQ-003: OrgChart, team heads and working hours per day
-// Plan: e2e/specs/req-003-org-chart.md · Spec change: openspec/changes/req-003-org-chart
+// Plan: e2e/specs/req-003-org-chart.md · Spec change: openspec/changes/archive/2026-11-23-req-003-org-chart
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';

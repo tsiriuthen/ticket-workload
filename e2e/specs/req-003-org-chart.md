@@ -1,6 +1,6 @@
 # Test plan: REQ-003 OrgChart, team heads and working hours per day
 
-- Source: [requirement](../../requirements/REQ-003-org-chart/requirement.md) (signed) · spec change [`req-003-org-chart`](../../openspec/changes/req-003-org-chart/proposal.md) (approved)
+- Source: [requirement](../../requirements/REQ-003-org-chart/requirement.md) (signed) · spec change [`req-003-org-chart`](../../openspec/changes/archive/2026-11-23-req-003-org-chart/proposal.md) (approved)
 - Suite: `e2e/tests/req-003-org-chart.spec.ts`, every test tagged `@REQ-003 @AC-n`
 - Run: `npx playwright test --grep @REQ-003`. The whole suite (`npx playwright test`) also proves REQ-001 and REQ-002 still work
 - Data: each test makes its own organisation, accounts and teams through the API, with a run id in emails and names. The usual tree is Sales (head Somchai) > Sales North (Somying), Sales South (Somsak)

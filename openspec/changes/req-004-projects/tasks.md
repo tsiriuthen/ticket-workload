@@ -11,7 +11,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 1.4 `projects` routes in design.md, the counter with row lock, history on every step
 - [x] 1.5 Subscriber for `organization.member-inactivated.v1` (idempotent) and the read-time filter of inactive members (T2)
 - [x] 1.6 Database tests: REQ-004 AC-1 to AC-17, REQ-001 AC-12, AC-14, AC-19, RLS (AC-13), concurrent generated codes, concurrent duplicate names
-- [ ] 1.7 Architecture test: `projects` reaches `organizations` only through `contracts.ts`; CI green on the pull request (G3)
+- [x] 1.7 Architecture test: `projects` reaches `organizations` only through `contracts.ts`; CI green on the pull request (G3)
 
 ## 2. web/
 - [x] 2.1 Create organisation: code field with the 3–5 letters rule; Organisation settings page for admins to change the code
@@ -23,4 +23,4 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 3.1 Test plan `e2e/specs/req-004-projects.md` mapping AC-1 to AC-17 to tests
 - [x] 3.2 `e2e/tests/req-004-projects.spec.ts`, one test per AC tagged `@REQ-004 @AC-n`
 - [x] 3.3 Update REQ-001 tests for the organisation code (AC-12, AC-14, new AC-19) and `api.createOrg` in the helpers
-- [ ] 3.4 Add the REQ-004 section and the REQ-001 v5 rows to `docs/traceability.md`
+- [x] 3.4 Add the REQ-004 section and the REQ-001 v5 rows to `docs/traceability.md`

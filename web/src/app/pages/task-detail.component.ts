@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
@@ -27,7 +28,7 @@ import {
 } from './tasks.model';
 
 /** Actions that open a dialog for input; the others are sent at once. */
-const WITH_DIALOG: TicketAction[] = ['ESTIMATE', 'REJECT', 'HEAD_DECLINE', 'RESEND', 'REASSIGN', 'CANCEL'];
+const WITH_DIALOG: TicketAction[] = ['ESTIMATE', 'REJECT', 'HEAD_DECLINE', 'RESEND', 'REASSIGN', 'CANCEL', 'SUBMIT', 'RETURN', 'REQUEST_TRANSFER'];
 const PATH: Record<TicketAction, string> = {
   ESTIMATE: 'estimate',
   REJECT: 'reject',
@@ -38,15 +39,33 @@ const PATH: Record<TicketAction, string> = {
   RESEND: 'resend',
   REASSIGN: 'reassign',
   CANCEL: 'cancel',
+  START: 'start',
+  SUBMIT: 'submit',
+  ACCEPT: 'accept',
+  RETURN: 'return',
+  RESTART: 'restart',
+  REQUEST_TRANSFER: 'transfer',
+  ACCEPT_TRANSFER: 'transfer/accept',
+  DECLINE_TRANSFER: 'transfer/decline',
+  CANCEL_TRANSFER: 'transfer/cancel',
 };
+
+/** A member from GET /org-chart, for transfer targets in the same team (REQ-006 BR-10). */
+interface ChartMember {
+  userId: string;
+  name: string;
+  email: string;
+  teamId: string | null;
+}
 
 /**
  * Task details (REQ-005): fields and revision, the single Task status, each Ticket with the buttons the caller may
- * press (from the API), history and old revisions. Only the people involved can open it (BR-25).
+ * press (from the API), history and old revisions. Only the people involved can open it (BR-25). REQ-006 adds the work
+ * steps, transfers, start and finish times, Add assignees and Mark as Done.
  */
 @Component({
   selector: 'app-task-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, SelectModule, TagModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule],
   templateUrl: './task-detail.component.html',
 })
 export class TaskDetailComponent implements OnInit {
@@ -76,7 +95,18 @@ export class TaskDetailComponent implements OnInit {
   protected readonly dialog = signal<{ action: TicketAction; ticket: TicketDetail } | null>(null);
   protected readonly editing = signal(false);
   protected readonly revision = signal<Revision | null>(null);
-  protected stepDraft = { hours: 0, minutes: 0, reason: '', userId: null as string | null };
+  protected stepDraft = { hours: 0, minutes: 0, reason: '', userId: null as string | null, solution: '', note: '' };
+  /** Same-team members for a transfer (REQ-006 BR-10); filled when the Transfer dialog opens. */
+  protected readonly teammates = signal<{ label: string; value: string }[]>([]);
+  protected readonly adding = signal(false);
+  protected readonly markingDone = signal(false);
+  protected addDraft: string[] = [];
+  /** Active members who may get a new Ticket: not the Requester, no live Ticket in this Task (REQ-006 BR-17). */
+  protected readonly addOptions = computed(() => {
+    const t = this.task();
+    const busy = new Set(this.tickets().filter((k) => k.status !== 'DONE' && k.status !== 'CANCELLED').map((k) => k.assignee.userId));
+    return this.memberOptions().filter((m) => m.value !== t?.requester.userId && !busy.has(m.value));
+  });
   protected taskDraft = { title: '', details: '', priority: 'NORMAL', dueAt: '' };
 
   protected ticketSeverity(s: string) {
@@ -148,7 +178,10 @@ export class TaskDetailComponent implements OnInit {
       minutes: ticket.estimateMinutes ? ticket.estimateMinutes % 60 : 0,
       reason: '',
       userId: null,
+      solution: '',
+      note: '',
     };
+    if (action === 'REQUEST_TRANSFER') await this.loadTeammates(ticket.assignee.userId);
     this.taskDraft = { title: t.title, details: t.details, priority: t.priority, dueAt: isoToLocal(t.dueAt) };
     if (action === 'REASSIGN' && this.members().length === 0) {
       this.members.set((await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'))).members);
@@ -167,7 +200,12 @@ export class TaskDetailComponent implements OnInit {
       case 'HEAD_DECLINE':
         return { reason: this.stepDraft.reason };
       case 'REASSIGN':
+      case 'REQUEST_TRANSFER':
         return { userId: this.stepDraft.userId };
+      case 'SUBMIT':
+        return { solution: this.stepDraft.solution };
+      case 'RETURN':
+        return { note: this.stepDraft.note };
       case 'RESEND':
         return this.changedFields();
       default:
@@ -191,6 +229,49 @@ export class TaskDetailComponent implements OnInit {
       () => firstValueFrom(this.http.post(`/api/tickets/${d.ticket.id}/${PATH[d.action]}`, this.stepBody(d.action))),
       () => this.dialog.set(null),
     );
+  }
+
+  private async loadTeammates(assigneeId: string): Promise<void> {
+    const chart = await firstValueFrom(this.http.get<{ members: ChartMember[] }>('/api/org-chart'));
+    const mine = chart.members.find((m) => m.userId === assigneeId)?.teamId ?? null;
+    const requester = this.task()?.requester.userId;
+    this.teammates.set(
+      mine === null
+        ? []
+        : chart.members.filter((m) => m.teamId === mine && m.userId !== assigneeId && m.userId !== requester).map((m) => ({ label: `${m.name} (${m.email})`, value: m.userId })),
+    );
+  }
+
+  /** REQ-006 BR-3: the time between start and finish. */
+  protected elapsed(startedAt: string | null, doneAt: string | null): string {
+    if (!startedAt || !doneAt) return '—';
+    const total = Math.max(0, Math.round((new Date(doneAt).getTime() - new Date(startedAt).getTime()) / 60_000));
+    return this.i18n
+      .t('tasks.elapsedValue')
+      .replace('{d}', String(Math.floor(total / 1440)))
+      .replace('{h}', String(Math.floor((total % 1440) / 60)))
+      .replace('{m}', String(total % 60));
+  }
+
+  protected waitingFor(k: TicketDetail): string {
+    return this.i18n.t('tasks.waitingTransferTo').replace('{name}', k.transferTo?.name ?? '');
+  }
+
+  protected async openAdd(): Promise<void> {
+    if (this.members().length === 0) {
+      this.members.set((await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'))).members);
+    }
+    this.addDraft = [];
+    this.errorCode.set(null);
+    this.adding.set(true);
+  }
+
+  protected saveAdd(): Promise<void> {
+    return this.act(() => firstValueFrom(this.http.post(`/api/tasks/${this.id()}/tickets`, { assigneeUserIds: this.addDraft })), () => this.adding.set(false));
+  }
+
+  protected markDone(): Promise<void> {
+    return this.act(() => firstValueFrom(this.http.post(`/api/tasks/${this.id()}/mark-done`, {})), () => this.markingDone.set(false));
   }
 
   protected openEdit(): void {
@@ -230,11 +311,14 @@ export class TaskDetailComponent implements OnInit {
 
   protected historyText(h: TaskHistoryEntry): string {
     const label = this.i18n.t(('taskHistory.' + h.action) as never);
-    const d = h.details as { minutes?: number; reason?: string; from?: string; to?: string; revision?: number };
+    const d = h.details as { minutes?: number; reason?: string; from?: string; to?: string; revision?: number; solution?: string; note?: string };
     const parts = [label];
-    if (h.ticketId && h.action !== 'REASSIGNED') parts.push(`(${this.assigneeOf(h.ticketId)})`);
+    if (h.ticketId && h.action !== 'REASSIGNED' && h.action !== 'TRANSFER_ACCEPTED') parts.push(`(${this.assigneeOf(h.ticketId)})`);
     if (h.action === 'ESTIMATED' && typeof d.minutes === 'number') parts.push(this.duration(d.minutes));
-    if (h.action === 'REASSIGNED') parts.push(`${this.nameOf(d.from)} → ${this.nameOf(d.to)}`);
+    if (h.action === 'REASSIGNED' || h.action === 'TRANSFER_ACCEPTED') parts.push(`${this.nameOf(d.from)} → ${this.nameOf(d.to)}`);
+    if (h.action === 'TRANSFER_REQUESTED') parts.push(`→ ${this.nameOf(d.to)}`);
+    if (d.solution) parts.push(`: ${d.solution}`);
+    if (d.note) parts.push(`: ${d.note}`);
     if ((h.action === 'EDITED' || h.action === 'RESENT') && d.revision) parts.push(`${this.i18n.t('tasks.revision')} ${d.revision}`);
     if (d.reason) parts.push(`: ${d.reason}`);
     return parts.join(' ');

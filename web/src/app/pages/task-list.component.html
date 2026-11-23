@@ -25,15 +25,21 @@
         </tr>
       </ng-template>
       <ng-template #body let-r>
-        <tr [attr.data-testid]="'row-' + r.ticketId">
-          <td><a [routerLink]="['/tasks', r.taskId]" [attr.data-testid]="'open-' + r.ticketId">{{ r.title }}</a>
+        <tr [attr.data-testid]="r.kind === 'MARK_DONE' ? 'mark-done-' + r.taskId : 'row-' + r.ticketId">
+          <td><a [routerLink]="['/tasks', r.taskId]" [attr.data-testid]="'open-' + (r.ticketId ?? r.taskId)">{{ r.title }}</a>
             <div class="sub"><p-tag [value]="i18n.t($any('taskStatus.' + r.taskStatus))" [severity]="taskSeverity(r.taskStatus)" /></div>
           </td>
           <td><span class="mono">{{ r.project.code }}</span></td>
           <td><p-tag [value]="i18n.t($any('priority.' + r.priority))" [severity]="prioritySeverity(r.priority)" /></td>
           <td>{{ r.dueAt ? (r.dueAt | date: 'd MMM y, HH:mm') : '—' }}</td>
-          <td><p-tag [value]="i18n.t($any('ticket.' + r.status))" [severity]="ticketSeverity(r.status)" [attr.data-testid]="'status-' + r.ticketId" /></td>
-          <td>{{ r.assignee.name }}</td>
+          <td>
+            @if (r.kind === 'MARK_DONE') {
+              <span data-testid="mark-done-hint">{{ i18n.t('tasks.markDoneRow') }}</span>
+            } @else {
+              <p-tag [value]="i18n.t($any('ticket.' + r.status))" [severity]="ticketSeverity(r.status)" [attr.data-testid]="'status-' + r.ticketId" />
+            }
+          </td>
+          <td>{{ r.assignee?.name ?? '—' }}</td>
           <td>{{ r.requester.name }}</td>
         </tr>
       </ng-template>

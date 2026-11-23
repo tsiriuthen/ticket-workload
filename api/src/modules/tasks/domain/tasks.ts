@@ -1,6 +1,6 @@
 /**
- * Task and Ticket rules (REQ-005). Pure functions; the routes load the data, run the compare-and-set update and
- * write history, participants and events (design.md, Rules in code).
+ * Task and Ticket rules (REQ-005 v5, REQ-006). Pure functions; the routes load the data, run the compare-and-set
+ * update and write history, participants and events (design.md of each change, Rules in code).
  */
 
 export type TicketStatus =
@@ -10,15 +10,20 @@ export type TicketStatus =
   | 'HOLD'
   | 'WAITING_HEAD'
   | 'SENT_BACK'
+  | 'WAITING_START'
   | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'RECHECK'
+  | 'DONE'
+  | 'WAITING_TRANSFER'
   | 'CANCELLED';
 
 export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 export const PRIORITIES: readonly TaskPriority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
-export const DEFAULT_PRIORITY: TaskPriority = 'NORMAL'; // BR-4
+export const DEFAULT_PRIORITY: TaskPriority = 'NORMAL'; // REQ-005 BR-4
 
-/** BR-22. DONE is not reachable until REQ-006 adds a done Ticket status. */
-export type TaskStatus = 'CANCELLED' | 'DONE' | 'IN_PROGRESS' | 'WAITING_APPROVAL' | 'PENDING';
+/** REQ-005 v5 BR-22, REQ-006 BR-21. */
+export type TaskStatus = 'CANCELLED' | 'DONE' | 'ALL_DONE' | 'IN_PROGRESS' | 'WAITING_APPROVAL' | 'PENDING';
 
 export type TicketAction =
   | 'ESTIMATE'
@@ -29,43 +34,74 @@ export type TicketAction =
   | 'HEAD_DECLINE'
   | 'RESEND'
   | 'REASSIGN'
+  | 'START'
+  | 'SUBMIT'
+  | 'ACCEPT'
+  | 'RETURN'
+  | 'RESTART'
+  | 'REQUEST_TRANSFER'
+  | 'ACCEPT_TRANSFER'
+  | 'DECLINE_TRANSFER'
+  | 'CANCEL_TRANSFER'
   | 'CANCEL';
 
-/** Who may press an action: the assignee, the Requester, or the assignee's head now. */
-export type Actor = 'ASSIGNEE' | 'REQUESTER' | 'HEAD';
+/** Who may press an action: the assignee, the Requester, the assignee's head now, or the person asked to take it. */
+export type Actor = 'ASSIGNEE' | 'REQUESTER' | 'HEAD' | 'TRANSFER_TARGET';
 
-// Proposed lengths (design T5).
+// Proposed lengths (REQ-005 design T5) and REQ-006 BR-4, BR-7.
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DETAILS_LENGTH = 10_000;
 export const MAX_REASON_LENGTH = 1_000;
 export const MAX_ASSIGNEES = 50;
+export const MAX_SOLUTION_LENGTH = 500;
+export const MAX_NOTE_LENGTH = 500;
 
-/** The whole Ticket state machine (design.md table, BR-9 to BR-19). */
+/** Steps from which a Ticket can be transferred (REQ-006 BR-11). */
+export const TRANSFERABLE: readonly TicketStatus[] = ['WAITING_ESTIMATE', 'WAITING_START', 'IN_PROGRESS', 'RECHECK'];
+
+/** The whole Ticket state machine (design tables of REQ-005 and REQ-006). */
 const MACHINE: Record<TicketAction, { from: readonly TicketStatus[]; by: Actor }> = {
-  ESTIMATE: { from: ['WAITING_ESTIMATE', 'HOLD'], by: 'ASSIGNEE' }, // BR-9, BR-11; no reject from Hold (S4)
-  REJECT: { from: ['WAITING_ESTIMATE'], by: 'ASSIGNEE' }, // BR-10
-  APPROVE_TIME: { from: ['WAITING_REQUESTER'], by: 'REQUESTER' }, // BR-11
-  DECLINE_TIME: { from: ['WAITING_REQUESTER'], by: 'REQUESTER' }, // BR-11
-  HEAD_APPROVE: { from: ['WAITING_HEAD'], by: 'HEAD' }, // BR-12, BR-16
-  HEAD_DECLINE: { from: ['WAITING_HEAD'], by: 'HEAD' }, // BR-17
-  RESEND: { from: ['REJECTED', 'SENT_BACK'], by: 'REQUESTER' }, // BR-18
-  REASSIGN: { from: ['REJECTED', 'SENT_BACK'], by: 'REQUESTER' }, // BR-18
+  ESTIMATE: { from: ['WAITING_ESTIMATE', 'HOLD'], by: 'ASSIGNEE' }, // REQ-005 BR-9, BR-11; no reject from Hold (S4)
+  REJECT: { from: ['WAITING_ESTIMATE'], by: 'ASSIGNEE' }, // REQ-005 BR-10
+  APPROVE_TIME: { from: ['WAITING_REQUESTER'], by: 'REQUESTER' }, // REQ-005 BR-11
+  DECLINE_TIME: { from: ['WAITING_REQUESTER'], by: 'REQUESTER' }, // REQ-005 BR-11
+  HEAD_APPROVE: { from: ['WAITING_HEAD'], by: 'HEAD' }, // REQ-005 BR-12, BR-16 (v5)
+  HEAD_DECLINE: { from: ['WAITING_HEAD'], by: 'HEAD' }, // REQ-005 BR-17
+  RESEND: { from: ['REJECTED', 'SENT_BACK'], by: 'REQUESTER' }, // REQ-005 BR-18
+  REASSIGN: { from: ['REJECTED', 'SENT_BACK'], by: 'REQUESTER' }, // REQ-005 BR-18
+  START: { from: ['WAITING_START'], by: 'ASSIGNEE' }, // REQ-006 BR-2
+  SUBMIT: { from: ['IN_PROGRESS'], by: 'ASSIGNEE' }, // REQ-006 BR-4
+  ACCEPT: { from: ['SUBMITTED'], by: 'REQUESTER' }, // REQ-006 BR-6
+  RETURN: { from: ['SUBMITTED'], by: 'REQUESTER' }, // REQ-006 BR-7
+  RESTART: { from: ['RECHECK'], by: 'ASSIGNEE' }, // REQ-006 BR-8
+  REQUEST_TRANSFER: { from: TRANSFERABLE, by: 'ASSIGNEE' }, // REQ-006 BR-11, BR-12
+  ACCEPT_TRANSFER: { from: ['WAITING_TRANSFER'], by: 'TRANSFER_TARGET' }, // REQ-006 BR-12
+  DECLINE_TRANSFER: { from: ['WAITING_TRANSFER'], by: 'TRANSFER_TARGET' }, // REQ-006 BR-12
+  CANCEL_TRANSFER: { from: ['WAITING_TRANSFER'], by: 'ASSIGNEE' }, // REQ-006 BR-12
   CANCEL: {
-    from: ['WAITING_ESTIMATE', 'REJECTED', 'WAITING_REQUESTER', 'HOLD', 'WAITING_HEAD', 'SENT_BACK', 'IN_PROGRESS'],
+    from: ['WAITING_ESTIMATE', 'REJECTED', 'WAITING_REQUESTER', 'HOLD', 'WAITING_HEAD', 'SENT_BACK', 'WAITING_START', 'IN_PROGRESS', 'SUBMITTED', 'RECHECK', 'WAITING_TRANSFER'],
     by: 'REQUESTER',
-  }, // BR-19
+  }, // REQ-005 BR-19, REQ-006 BR-24
 };
+
+export const ALL_ACTIONS = Object.keys(MACHINE) as TicketAction[];
 
 export function actorOf(action: TicketAction): Actor {
   return MACHINE[action].by;
 }
 
+/** REQ-006 BR-12: where a Ticket goes when the transfer is accepted. */
+export function afterTransfer(from: TicketStatus): TicketStatus {
+  if (from === 'WAITING_START' || from === 'IN_PROGRESS') return 'WAITING_START';
+  return from; // WAITING_ESTIMATE and RECHECK keep their step
+}
+
 /**
  * The status after an action, or null when the action is not allowed from this status.
- * `requesterIsHead` is true when the Requester decides for the assignee (BR-13): approving the time then skips
- * the head step.
+ * - `requesterIsHead`: the Requester decides for the assignee (REQ-005 BR-13), so approving the time skips the head step
+ * - `transferFrom`: the step remembered when the transfer was asked for
  */
-export function transition(status: TicketStatus, action: TicketAction, requesterIsHead = false): TicketStatus | null {
+export function transition(status: TicketStatus, action: TicketAction, requesterIsHead = false, transferFrom: TicketStatus | null = null): TicketStatus | null {
   if (!MACHINE[action].from.includes(status)) return null;
   switch (action) {
     case 'ESTIMATE':
@@ -73,56 +109,92 @@ export function transition(status: TicketStatus, action: TicketAction, requester
     case 'REJECT':
       return 'REJECTED';
     case 'APPROVE_TIME':
-      return requesterIsHead ? 'IN_PROGRESS' : 'WAITING_HEAD';
+      return requesterIsHead ? 'WAITING_START' : 'WAITING_HEAD';
     case 'DECLINE_TIME':
       return 'HOLD';
     case 'HEAD_APPROVE':
-      return 'IN_PROGRESS';
+      return 'WAITING_START';
     case 'HEAD_DECLINE':
       return 'SENT_BACK';
     case 'RESEND':
     case 'REASSIGN':
       return 'WAITING_ESTIMATE';
+    case 'START':
+    case 'RESTART':
+      return 'IN_PROGRESS';
+    case 'SUBMIT':
+      return 'SUBMITTED';
+    case 'ACCEPT':
+      return 'DONE';
+    case 'RETURN':
+      return 'RECHECK';
+    case 'REQUEST_TRANSFER':
+      return 'WAITING_TRANSFER';
+    case 'ACCEPT_TRANSFER':
+      return transferFrom ? afterTransfer(transferFrom) : null;
+    case 'DECLINE_TRANSFER':
+    case 'CANCEL_TRANSFER':
+      return transferFrom;
     case 'CANCEL':
       return 'CANCELLED';
   }
 }
 
-/** BR-22: the first rule that matches decides the Task status. */
-export function taskStatus(statuses: readonly (TicketStatus | 'DONE')[]): TaskStatus {
-  const live = statuses.filter((s) => s !== 'CANCELLED');
-  if (live.length === 0) return 'CANCELLED';
-  if (live.every((s) => s === 'DONE')) return 'DONE';
-  if (live.some((s) => s === 'IN_PROGRESS')) return 'IN_PROGRESS';
+/** REQ-006 BR-19: a Ticket that is neither done nor cancelled. */
+export function isLive(status: TicketStatus): boolean {
+  return status !== 'CANCELLED' && status !== 'DONE';
+}
+
+const WORKING: readonly TicketStatus[] = ['WAITING_START', 'IN_PROGRESS', 'SUBMITTED', 'RECHECK'];
+
+/** REQ-005 v5 BR-22, REQ-006 BR-21: the first rule that matches decides the Task status. */
+export function taskStatus(statuses: readonly TicketStatus[], markedDone = false): TaskStatus {
+  const notCancelled = statuses.filter((s) => s !== 'CANCELLED');
+  if (notCancelled.length === 0) return 'CANCELLED';
+  if (markedDone) return 'DONE';
+  if (notCancelled.every((s) => s === 'DONE')) return 'ALL_DONE';
+  if (notCancelled.some((s) => WORKING.includes(s))) return 'IN_PROGRESS';
+  const live = notCancelled.filter(isLive);
   if (live.every((s) => s === 'WAITING_REQUESTER' || s === 'WAITING_HEAD')) return 'WAITING_APPROVAL';
   return 'PENDING';
 }
 
-/** BR-27: a Task is open while it is neither done nor cancelled. */
-export function isOpenTask(statuses: readonly (TicketStatus | 'DONE')[]): boolean {
-  const s = taskStatus(statuses);
+/** REQ-005 v5 BR-27: a Task is open while it is neither done (marked) nor cancelled. */
+export function isOpenTask(statuses: readonly TicketStatus[], markedDone = false): boolean {
+  const s = taskStatus(statuses, markedDone);
   return s !== 'DONE' && s !== 'CANCELLED';
 }
 
-/** BR-8: the plain edit is open while no live Ticket has ever had an estimate. */
+/** REQ-006 BR-16: Tickets may be added while the Task is neither done nor cancelled. */
+export function canAddTickets(statuses: readonly TicketStatus[], markedDone: boolean): boolean {
+  return isOpenTask(statuses, markedDone);
+}
+
+/** REQ-005 BR-8: the plain edit is open while no live Ticket has ever had an estimate. */
 export function canEditTask(tickets: readonly { status: TicketStatus; everEstimated: boolean }[]): boolean {
   const live = tickets.filter((t) => t.status !== 'CANCELLED');
   return live.length > 0 && live.every((t) => t.status === 'WAITING_ESTIMATE' && !t.everEstimated);
 }
 
-/** BR-23: whose turn a Ticket is. */
+/** REQ-005 BR-23, REQ-006 BR-25: whose turn a Ticket is. */
 export function turnOf(status: TicketStatus): Actor | null {
   switch (status) {
     case 'WAITING_ESTIMATE':
     case 'HOLD':
+    case 'WAITING_START':
     case 'IN_PROGRESS':
+    case 'RECHECK':
       return 'ASSIGNEE';
     case 'WAITING_REQUESTER':
     case 'REJECTED':
     case 'SENT_BACK':
+    case 'SUBMITTED':
       return 'REQUESTER';
     case 'WAITING_HEAD':
       return 'HEAD';
+    case 'WAITING_TRANSFER':
+      return 'TRANSFER_TARGET';
+    case 'DONE':
     case 'CANCELLED':
       return null;
   }
@@ -132,13 +204,15 @@ export interface TicketView {
   status: TicketStatus;
   requesterUserId: string;
   assigneeUserId: string;
-  /** heads who decided on this Ticket (participants with role HEAD) */
+  /** heads who decided on this Ticket */
   decidedHeads: readonly string[];
+  /** while waiting for a transfer: the person asked */
+  transferToUserId?: string | null;
 }
 
 /**
- * Which list a Ticket belongs to for a user (BR-23, BR-24). `isHeadNow` is whether the user decides for the
- * assignee now (from the chart). A cancelled Ticket is in neither list.
+ * Which list a Ticket belongs to for a user (REQ-005 BR-23, BR-24, REQ-006 BR-25). `isHeadNow` is whether the user
+ * decides for the assignee now (from the chart). Done and cancelled Tickets are in neither list.
  */
 export function listFor(t: TicketView, userId: string, isHeadNow: boolean): 'TODO' | 'FOLLOW_UP' | null {
   const turn = turnOf(t.status);
@@ -146,11 +220,22 @@ export function listFor(t: TicketView, userId: string, isHeadNow: boolean): 'TOD
   if (turn === 'ASSIGNEE' && t.assigneeUserId === userId) return 'TODO';
   if (turn === 'REQUESTER' && t.requesterUserId === userId) return 'TODO';
   if (turn === 'HEAD' && isHeadNow) return 'TODO';
+  if (turn === 'TRANSFER_TARGET' && t.transferToUserId === userId) return 'TODO';
   const involved = t.requesterUserId === userId || t.assigneeUserId === userId || t.decidedHeads.includes(userId);
   return involved ? 'FOLLOW_UP' : null;
 }
 
-/** BR-5: the due date must be later than the moment it is saved. */
+export type TextProblem = 'REQUIRED' | 'TOO_LONG';
+
+/** REQ-006 BR-4, BR-7: a solution or a note is 1 to `max` characters after trimming. */
+export function checkText(text: unknown, max: number): { ok: true; text: string } | { ok: false; problem: TextProblem } {
+  const t = typeof text === 'string' ? text.trim() : '';
+  if (!t) return { ok: false, problem: 'REQUIRED' };
+  if (t.length > max) return { ok: false, problem: 'TOO_LONG' };
+  return { ok: true, text: t };
+}
+
+/** REQ-005 BR-5: the due date must be later than the moment it is saved. */
 export function validDue(dueAt: Date, now: Date): boolean {
   return dueAt.getTime() > now.getTime();
 }

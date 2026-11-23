@@ -2,7 +2,7 @@
 
 - **Source:**
   - requirement: [REQ-006](../../requirements/REQ-006-work-submit-transfer/requirement.md) v4, signed with [REQ-005 v5](../../requirements/REQ-005-tasks-tickets/requirement.md)
-  - spec change: [`req-006-work-submit-transfer`](../../openspec/changes/req-006-work-submit-transfer/proposal.md), approved
+  - spec change: [`req-006-work-submit-transfer`](../../openspec/changes/archive/2026-11-24-req-006-work-submit-transfer/proposal.md), approved
 - **Suite:** `e2e/tests/req-006-work-submit-transfer.spec.ts`. Every test is tagged `@REQ-006 @AC-n`.
 - **Run:** the tests are **written now and run at the final verification before release** (CLAUDE.md G4):
 

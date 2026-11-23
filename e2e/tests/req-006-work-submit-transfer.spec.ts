@@ -1,5 +1,5 @@
 // REQ-006: start work, submit, recheck, done, transfer, more Tickets and Mark as Done (with REQ-005 v5)
-// Plan: e2e/specs/req-006-work-submit-transfer.md · Spec change: openspec/changes/req-006-work-submit-transfer
+// Plan: e2e/specs/req-006-work-submit-transfer.md · Spec change: openspec/changes/archive/2026-11-24-req-006-work-submit-transfer
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Expected texts are the screen texts in web/src/app/core/messages.ts.

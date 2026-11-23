@@ -238,11 +238,11 @@ Also checked:
 ## REQ-006 start work, submit, recheck, done, transfer, more Tickets and Mark as Done (with REQ-005 v5)
 
 - **Requirements:** [REQ-006](../requirements/REQ-006-work-submit-transfer/requirement.md) v4 signed, and [REQ-005](../requirements/REQ-005-tasks-tickets/requirement.md) v5 re-signed, by the BA on 2026-11-24 (G1)
-- **Change:** [`req-006-work-submit-transfer`](../openspec/changes/req-006-work-submit-transfer/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Change:** [`req-006-work-submit-transfer`](../openspec/changes/archive/2026-11-24-req-006-work-submit-transfer/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
 - **Built:** commit `0d4976b`, merged into `develop` as `a3e673b` without a pull request, at the user's request
   - CI on `develop` is green: run 45280674039, with `api` unit and DB tests on a fresh database, and `specs`
   - the web build is green locally; CI has no web job
-- **Gate:** **G4 met** under CLAUDE.md G4
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/tasks` and `openspec/specs/projects`. G4 was met under CLAUDE.md G4:
   - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-006-work-submit-transfer.md`](../e2e/specs/req-006-work-submit-transfer.md)
   - the REQ-005 suite was updated for waiting to start
   - both suites are **written, not run**: `playwright test --list` finds 18 and 24 tests, and they run at the final verification before release

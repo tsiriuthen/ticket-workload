@@ -10,6 +10,7 @@
   npx playwright test --grep @REQ-005
   ```
 
+- **REQ-005 v5 (from REQ-006):** after approval a Ticket waits to start; AC-10, AC-11, AC-13 and AC-14 expect "รอเริ่มงาน", and AC-21 presses Start first
 - **Data:** each test builds its own data through the API, with a run id in emails and names:
   - an organisation with code ABC and an active project
   - two top-level teams: A (head `ha`, member `a1`) and B (head `hb`, members `b1`, `b2`)
@@ -30,10 +31,10 @@
 | AC-7 | An estimate accepts the work; invalid ones are refused | `b1` estimates 0 h 70 min, then 12 h 30 min | Error text; then "รอ Requester อนุมัติเวลา" and "12 ชม. 30 นาที" | UI (1.5 h and 0 h 0 min by API) |
 | AC-8 | Rejecting needs a reason | `b1` Reject with an empty reason, then with a reason; `a1` opens the Task | "กรุณาใส่เหตุผล"; "ปฏิเสธ" and the reason shown to `a1` | UI |
 | AC-9 | Declined time goes on Hold and comes back | `a1` declines the time; `b1` estimates 8 h | "Hold"; then "รอ Requester อนุมัติเวลา" | UI |
-| AC-10 | Only the assignee's head approves | Ticket waits for the head (API); `ha` opens the Task URL; `hb` approves | `ha` sees the not-found message; `hb` gets "กำลังทำ" | UI |
-| AC-11 | A direct head as Requester skips the head step | `hb` opens a Task for `b1`; `b1` estimates (API); `hb` approves the time | "กำลังทำ" at once; history shows the skipped step | UI |
+| AC-10 | Only the assignee's head approves | Ticket waits for the head (API); `ha` opens the Task URL; `hb` approves | `ha` sees the not-found message; `hb` gets "รอเริ่มงาน" (v5) | UI |
+| AC-11 | A direct head as Requester skips the head step | `hb` opens a Task for `b1`; `b1` estimates (API); `hb` approves the time | "รอเริ่มงาน" (v5) at once; history shows the skipped step | UI |
 | AC-12 | A head further up does not skip the direct head | Sales (Somchai) > Sales North (Somying) with `n1`; Somchai opens for `n1` and approves the time | "รอหัวหน้าอนุมัติ"; Approve only for Somying | UI |
-| AC-13 | The first executive decides | `hb` (top-level head) is assignee; two executives; `e1` approves in the UI; `e2` declines by API | "กำลังทำ"; `e2` gets 409 | UI + API |
+| AC-13 | The first executive decides | `hb` (top-level head) is assignee; two executives; `e1` approves in the UI; `e2` declines by API | "รอเริ่มงาน" (v5); `e2` gets 409 | UI + API |
 | AC-14 | After a move the new head approves | Ticket waits for the head; `b1` moved to team C (API); `hb` and `hc` open Todo | Not in `hb`'s Todo; `hc` approves from the Task page | UI |
 | AC-15 | Sent back, then resent with a new estimate | `hb` declines with a reason; `a1` Edit and resend with new details | "ตีกลับ" and the reason; then "รอประเมิน" with no estimate | UI |
 | AC-16 | A rejected Ticket goes to a new assignee | `b1` rejects (API); `a1` Change assignee to `b2` | Ticket of `b2` "รอประเมิน" | UI |

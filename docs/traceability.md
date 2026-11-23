@@ -134,3 +134,46 @@ Also checked:
 
 Found and fixed during G4:
 - **Test bugs only:** the AC-1 test picked form options by id although the form uses Angular `ngValue`, so it now picks by label; the AC-6 test looked for "Sales North" anywhere in the row, which the move dropdown also contains, so it now looks for the head badge text. No assertion was weakened and no app code changed.
+
+## REQ-004 projects, positions and the organisation code (with REQ-001 v5)
+
+- Requirements: [REQ-004](../requirements/REQ-004-projects/requirement.md) v6 and [REQ-001](../requirements/REQ-001-org-signup/requirement.md) v5, signed and re-signed by the BA on 2026-11-23 (G1)
+- Change: [`req-004-projects`](../openspec/changes/req-004-projects/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Built: PR [Corp-T/ticket-workload#3](https://github.com/Corp-T/ticket-workload/pull/3), CI green on `api` (unit and DB tests on a fresh database) and `specs`; web build green locally (CI has no web job yet)
+- Gate: **G4 met** on 2026-11-23 under CLAUDE.md G4: every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-004-projects.md`](../e2e/specs/req-004-projects.md). The e2e suite is **written, not run**; it runs at the final verification before release.
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `projects/domain/projects.test.ts` (and `organizations/domain/organization-input.test.ts` for the code); "db" is `api/src/db-tests/req-004.db-test.ts` (and `req-001.db-test.ts` for REQ-001 v5); "e2e" is `e2e/tests/req-004-projects.spec.ts`. Routes are in `projects/projects.routes.ts` unless noted; pages are `pages/projects.component.*` and `pages/project-detail.component.*`.
+
+| AC | Spec (projects › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Creating a project › starts in development with a generated code | POST /projects · `nextGeneratedCode` (locked counter) · create dialog | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Creating a project › admin can, employee cannot | `canCreateProject` · New project button for managers only | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Creating a project › name, start date and owner required | `checkFields` · field errors in the dialog | unit `[AC-3]` (dates) · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Project names and codes › unique in the organisation | `assertFree` (I2) · unique `(organizationId, name)` and `(organizationId, code)` | unit `[AC-4]` · db `[AC-4][AC-5]` · db concurrency (same name) | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Project names and codes › code changed to an unused value | PATCH /projects/{id} · edit dialog | db `[AC-4][AC-5]` | `@AC-5` | db pass · e2e not run |
+| AC-6 | Editing project details › creator, owner, admin only | `projectRights.editDetails` · Edit button by rights | unit `[AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Project positions › one owner, many managers and seniors | PUT …/owner, PUT …/positions · positions dialog | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Seeing projects › every member sees all non-archived | GET /projects | db `[AC-8]` | `@AC-8` | db pass · e2e not run |
+| AC-9 | Inactive members leave positions › warning until a new owner | event `organization.member-inactivated.v1` (`organizations/members.routes.ts`) · subscriber in `projects/index.ts` · read-time filter (T2) · warning tags | db `[AC-9]` (before and after delivery) | `@AC-9` | db pass · e2e not run |
+| AC-10 | Project statuses › manager changes status, history records it | POST …/status · `projectRights.changeStatus` · history list | unit `[AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Project statuses › Reopen → in development | `nextStatus` | unit `[AC-11][AC-17]` · db `[AC-11][AC-17]` | `@AC-11` | unit pass · db pass · e2e not run |
+| AC-12 | Archiving projects › only closed; archive list; restore | POST …/archive, …/restore · `canArchive` · Archive tab | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Isolation of projects | RLS on Project, ProjectPosition, ProjectHistory, ProjectCodeCounter · `withOrg` | db `[AC-13]` (API, direct reads and a refused insert) | `@AC-13` (API) | db pass · e2e not run |
+| AC-14 | Generated project codes › restart after the organisation code changes | counter keyed by organisation code and year · PATCH /organization/code (`organizations`) | unit `[AC-14]` · db `[AC-14]` · db concurrency (6 at once) | `@AC-14` | unit pass · db pass · e2e not run |
+| AC-15 | organizations › Organisation code (3–5 letters) | `normaliseOrganizationCode` (I1) · Organisation settings page | unit REQ-001 `[AC-19]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e not run |
+| AC-16 | Generated project codes › year from the start date | `startYear`, `generatedCode`; typed codes skipped | unit `[AC-16]` · db `[AC-16]` | `@AC-16` | unit pass · db pass · e2e not run |
+| AC-17 | Project statuses › Publish, Hold, Close, Reopen | `nextStatus` · status buttons | unit `[AC-11][AC-17]` · db `[AC-11][AC-17]` | `@AC-17` | unit pass · db pass · e2e not run |
+
+### REQ-001 v5 rows (organisation code)
+
+| AC | Spec (organizations › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-12 | Creating an organisation (modified) › with an organisation code | POST /organizations (`organizations.routes.ts`) · code field in `create-organization.component.html` | db `[AC-12][AC-13]` | `@AC-12` (updated) | db pass · e2e not run |
+| AC-14 | Organisation names (modified) › name and code pair | unique `(name, code)` · `ORGANIZATION_NAME_CODE_TAKEN` | db `[AC-14]` | `@AC-14` (rewritten) | db pass · e2e not run |
+| AC-19 | Organisation code (added) › 3–5 English letters, capitals | `normaliseOrganizationCode` · CHECK `^[A-Z]{3,5}$` | unit `[AC-19]` · db `[AC-19]` | `@AC-19` (new) | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migration:** additive apart from the old unique index on organisation names (T4, approved). Existing sample organisations got codes (T3). `prisma migrate diff` shows no drift; CI applied all migrations to a fresh database.
+- **Module boundaries:** `projects` reaches `organizations` and `accounts` only through their `contracts.ts`; the architecture test passes.
+- **Regression:** REQ-001 to REQ-003 DB tests still pass (53 of the 70 DB tests).
+- **Not covered yet:** BR-14a and BR-16 (new Tasks blocked in on-hold or closed projects; closing open Tasks) are enforced in REQ-005.

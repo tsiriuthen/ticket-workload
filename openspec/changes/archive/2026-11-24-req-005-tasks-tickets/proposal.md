@@ -1,4 +1,4 @@
-Source: REQ-005 ([requirement](../../../requirements/REQ-005-tasks-tickets/requirement.md), review status READY in round 4, signed 2026-11-24)
+Source: REQ-005 ([requirement](../../../../requirements/REQ-005-tasks-tickets/requirement.md), review status READY in round 4, signed 2026-11-24)
 
 # Proposal: Tasks and Tickets: opening work, estimates and two-step approval
 

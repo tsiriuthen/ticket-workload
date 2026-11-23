@@ -1,0 +1,233 @@
+# tasks Specification
+
+## Purpose
+Work is opened as a Task in a project and fans out into one Ticket per assignee. The assignee estimates the time, which accepts the work; the Requester approves the time, then the assignee's head approves, unless the Requester is that direct head. Tasks keep revisions, show a single status worked out from their Tickets, and appear in each person's Todo or Follow up. Only the people involved can open a Task, and every step is recorded. Introduced by REQ-005; working, submitting and Done come with REQ-006.
+
+## Requirements
+
+### Requirement: Opening a Task
+Any active member SHALL be able to open a Task in a project that is in development or active, and SHALL become its Requester. A Task SHALL have at least one assignee. Each assignee SHALL be an active member of the organisation and SHALL NOT be the Requester, and each SHALL get their own Ticket in "waiting for estimate". Opening a Task in a project on hold or closed SHALL be refused.
+
+#### Scenario: An employee opens a Task for two assignees
+- **GIVEN** a project that is active
+- **WHEN** an employee opens a Task with a title and details, no due date, and two assignees
+- **THEN** one Task exists with priority normal and two Tickets in "waiting for estimate", one per assignee, and the employee is its Requester
+- Source: REQ-005 AC-1
+
+#### Scenario: A project on hold or closed refuses new Tasks
+- **GIVEN** a project that is on hold, and another that is closed
+- **WHEN** someone opens a Task in either
+- **THEN** it is refused
+- Source: REQ-005 AC-4
+
+#### Scenario: The Requester or an inactive member cannot be an assignee
+- **GIVEN** a Requester opening a Task
+- **WHEN** they put themselves as an assignee, or an inactive member
+- **THEN** it is refused
+- Source: REQ-005 AC-5
+
+### Requirement: Task fields
+A Task SHALL have a title, details and a priority, all required, and MAY have a due date. Priority SHALL be one of low, normal, high, urgent, and SHALL default to normal. The due date SHALL be a date with a time and SHALL be later than the moment it is saved, so it may be today if the time has not passed.
+
+#### Scenario: Title and details are required
+- **GIVEN** someone opening a Task
+- **WHEN** they leave the title or the details empty
+- **THEN** the Task is not created and the empty field is shown as required
+- Source: REQ-005 AC-2
+
+#### Scenario: The due date must be in the future
+- **GIVEN** it is 2026-11-24 10:00
+- **WHEN** someone sets the due date to 2026-11-24 09:00
+- **THEN** it is refused
+- **AND WHEN** they set it to 2026-11-24 15:00
+- **THEN** it is saved
+- Source: REQ-005 AC-3
+
+### Requirement: Editing a Task and revisions
+The Requester SHALL be able to edit the title, details, priority and due date while no assignee has estimated. The Requester SHALL also be able to edit them while resending a rejected or sent-back Ticket, even when other Tickets of the Task are in progress. Every edit SHALL create a new revision of the Task, and old revisions SHALL stay readable. Each Ticket SHALL record the revision it was estimated against. An edit made while resending SHALL change the status of the resent Ticket only. An assignee SHALL see when the Task has a newer revision than the one they estimated.
+
+#### Scenario: Editing before anyone estimates, and not after
+- **GIVEN** a Task whose Tickets are all waiting for estimate
+- **WHEN** the Requester changes the title
+- **THEN** it is saved and the history records it
+- **AND WHEN** one assignee estimates and the Requester tries to edit again
+- **THEN** it is refused
+- Source: REQ-005 AC-6
+
+#### Scenario: Resending with an edit makes a new revision and leaves other Tickets alone
+- **GIVEN** a Task where Kob's Ticket is in progress and Khai's Ticket was rejected
+- **WHEN** the Requester edits the details and resends Khai's Ticket
+- **THEN** the Task is at revision 2, Khai's Ticket is waiting for estimate, Kob's Ticket is still in progress, Kob sees that a newer revision exists, and revision 1 can still be read in the history
+- Source: REQ-005 AC-21
+
+### Requirement: Estimating
+The assignee SHALL estimate the time in whole hours and whole minutes, with minutes from 0 to 59, no maximum, and a total above zero. An estimate SHALL count as accepting the work, with no separate accept step. The assignee MAY instead reject the Ticket and SHALL give a reason.
+
+#### Scenario: An estimate accepts the work; invalid estimates are refused
+- **GIVEN** a Ticket waiting for estimate
+- **WHEN** the assignee estimates 12 hours 30 minutes
+- **THEN** the Ticket is waiting for the Requester to approve the time, with no separate accept step
+- **AND WHEN** an assignee estimates 1.5 hours, 70 minutes, or 0 hours 0 minutes
+- **THEN** it is refused
+- Source: REQ-005 AC-7
+
+#### Scenario: Rejecting needs a reason
+- **GIVEN** a Ticket waiting for estimate
+- **WHEN** the assignee rejects it without a reason
+- **THEN** it is refused
+- **AND WHEN** they reject it with a reason
+- **THEN** the Ticket is rejected and the Requester sees the reason
+- Source: REQ-005 AC-8
+
+### Requirement: Requester approves the time
+The Requester SHALL approve the estimated time or decline it. Declining SHALL put the Ticket on Hold. From Hold the assignee SHALL be able to send a new estimate, which waits for the Requester again.
+
+#### Scenario: Declined time goes on Hold and comes back with a new estimate
+- **GIVEN** a Ticket waiting for the Requester to approve the time
+- **WHEN** the Requester declines
+- **THEN** the Ticket is on Hold
+- **AND WHEN** the assignee changes the estimate to 8 hours and sends it
+- **THEN** it waits for the Requester to approve again
+- Source: REQ-005 AC-9
+
+### Requirement: Head approval
+After the Requester approves the time, the assignee's head SHALL approve. Only the person who is the assignee's head at that moment, from the organisation chart, SHALL be able to decide. When the assignee heads a top-level team, any active executive SHALL be able to decide, and the first decision SHALL count. The head step SHALL be skipped only when the Requester is the assignee's direct head. When the Requester is a head further up, the assignee's direct head SHALL still approve. An approved Ticket SHALL be in progress.
+
+#### Scenario: Only the assignee's head approves
+- **GIVEN** a Requester in team A and an assignee in team B
+- **WHEN** the Requester approves the time
+- **THEN** the Ticket waits for head approval; the head of team B can approve it and the head of team A cannot
+- Source: REQ-005 AC-10
+
+#### Scenario: A direct head as Requester skips the head step
+- **GIVEN** the head of team B opens a Task for a member of team B
+- **WHEN** the member estimates and the head approves the time
+- **THEN** the Ticket is in progress at once
+- Source: REQ-005 AC-11
+
+#### Scenario: A head further up does not skip the direct head
+- **GIVEN** the head of "Sales" opens a Task for a member of the sub-team "Sales North"
+- **WHEN** the Requester approves the time
+- **THEN** the Ticket still waits for the head of "Sales North" to approve
+- Source: REQ-005 AC-12
+
+#### Scenario: The first executive decides
+- **GIVEN** the assignee heads a top-level team and the organisation has two executives
+- **WHEN** one executive approves
+- **THEN** the Ticket is in progress, and the other executive can no longer approve or decline it
+- Source: REQ-005 AC-13
+
+#### Scenario: After a move the new head approves
+- **GIVEN** a Ticket waiting for head approval, and its assignee is moved from team B to team C
+- **WHEN** the head of team B tries to approve
+- **THEN** it is refused, and the head of team C can approve
+- Source: REQ-005 AC-14
+
+### Requirement: Rejection, send-back and resending
+A head who declines SHALL send the Ticket back to the Requester. After a rejection or a send-back, the Requester SHALL be able to edit and resend, to change the assignee, or to cancel. A resent Ticket SHALL go back to waiting for estimate and SHALL need a new estimate. A Ticket given to a new assignee SHALL start again at waiting for estimate with that person.
+
+#### Scenario: A sent-back Ticket is resent and needs a new estimate
+- **GIVEN** a Ticket waiting for head approval
+- **WHEN** the head declines
+- **THEN** the Ticket is sent back
+- **AND WHEN** the Requester edits and resends it
+- **THEN** the Ticket is waiting for estimate and the assignee must estimate again
+- Source: REQ-005 AC-15
+
+#### Scenario: A rejected Ticket goes to a new assignee
+- **GIVEN** a rejected Ticket
+- **WHEN** the Requester changes the assignee to someone else
+- **THEN** the Ticket is waiting for estimate with the new assignee
+- Source: REQ-005 AC-16
+
+### Requirement: Cancelling a Ticket
+The Requester SHALL be able to cancel a Ticket at any step before it is done. Cancelling SHALL be recorded in the history.
+
+#### Scenario: Cancelling at any step
+- **GIVEN** a Ticket at any step before done
+- **WHEN** the Requester cancels it
+- **THEN** the Ticket is cancelled and the history records it
+- Source: REQ-005 AC-17
+
+### Requirement: Ticket statuses
+A Ticket SHALL be in one of these statuses: waiting for estimate, rejected, waiting for the Requester to approve the time, Hold, waiting for head approval, sent back, in progress, cancelled.
+
+#### Scenario: Each step moves the Ticket to the named status
+- **GIVEN** the steps in the scenarios of Estimating, Requester approves the time, Head approval, Rejection, send-back and resending, and Cancelling a Ticket
+- **THEN** the Ticket shows the status each of them names
+- Source: REQ-005 BR-21
+
+### Requirement: Task status
+A Task SHALL show a single status, and each of its Tickets SHALL still show its own status. The first rule that matches SHALL decide the Task status:
+1. cancelled, when every Ticket is cancelled
+2. done, when every Ticket that is not cancelled is done
+3. in progress, when any Ticket is in progress
+4. waiting for approval, when every Ticket that is not cancelled waits for the Requester or a head to approve
+5. pending, in every other case
+
+#### Scenario: The Task status follows its three Tickets
+- **GIVEN** a Task with three Tickets
+- **THEN** its status is:
+  - in progress, when one Ticket is in progress and two wait for estimate
+  - waiting for approval, when all three wait for head approval, or two do and one is cancelled
+  - pending, when one waits for head approval and another waits for estimate
+  - cancelled, when all three are cancelled
+- Source: REQ-005 AC-18
+
+### Requirement: Todo and Follow up
+Each user SHALL have a Todo list of Tickets that wait for them:
+- for the assignee: waiting for estimate, Hold, in progress
+- for the Requester: waiting for the Requester to approve the time, rejected, sent back
+- for the assignee's current head: waiting for head approval
+
+Each user SHALL have a Follow up list of the Tickets they are involved in as Requester, assignee or a head who decided, when the Ticket is not in their Todo. A Ticket SHALL leave both lists when it is done or cancelled.
+
+#### Scenario: A Ticket moves between Todo and Follow up as it goes
+- **GIVEN** a Requester opens a Task for Kob, who is in another team
+- **THEN** as the Ticket moves:
+  - waiting for estimate: in Kob's Todo, in the Requester's Follow up
+  - waiting for the Requester to approve the time: in the Requester's Todo, in Kob's Follow up
+  - waiting for head approval: in the Todo of Kob's head, in the Follow up of the Requester and Kob
+  - in progress: in Kob's Todo, in the Follow up of the Requester and the head
+  - cancelled: in nobody's Todo or Follow up
+- Source: REQ-005 AC-22
+
+#### Scenario: Rejected, sent back and Hold are in the right Todo
+- **GIVEN** a Ticket that is rejected or sent back
+- **THEN** it is in the Requester's Todo
+- **AND GIVEN** a Ticket on Hold
+- **THEN** it is in the assignee's Todo
+- Source: REQ-005 AC-23
+
+### Requirement: Who can open a Task
+Only the people involved SHALL be able to open a Task:
+- the Requester
+- the assignees
+- the heads who decided on one of its Tickets, and the head a Ticket is waiting for
+
+An assignee who was replaced or whose Ticket was cancelled SHALL still be able to read the Task but SHALL NOT act on it. Everyone else in the organisation, including admins and project positions, SHALL NOT be able to open it.
+
+#### Scenario: Others cannot open the Task; a replaced assignee can only read it
+- **GIVEN** a Task with a Requester, the assignee Kob and Kob's head
+- **WHEN** another employee of the same organisation, or an admin, opens that Task
+- **THEN** it is refused
+- **AND WHEN** the Requester changes the assignee from Kob to Khai
+- **THEN** Kob can still open the Task but cannot act on it
+- Source: REQ-005 AC-24
+
+### Requirement: Task history
+The system SHALL record every step of a Task and its Tickets: who opened, edited, estimated, approved, declined, rejected, sent back, resent, changed the assignee or cancelled, and when.
+
+#### Scenario: Steps appear in the history
+- **GIVEN** a Task whose title was edited and one of whose Tickets was cancelled
+- **THEN** its history shows both steps with who did them and when
+- Source: REQ-005 AC-6, AC-17
+
+### Requirement: Isolation of Tasks
+A user SHALL NOT be able to read or change Tasks or Tickets of another organisation.
+
+#### Scenario: Another organisation cannot read a Task
+- **GIVEN** a user in organisation B
+- **WHEN** they ask for a Task of organisation A
+- **THEN** it is refused and nothing of it is returned
+- Source: REQ-005 AC-20

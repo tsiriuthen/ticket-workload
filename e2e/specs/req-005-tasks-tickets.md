@@ -2,7 +2,7 @@
 
 - **Source:**
   - requirement: [REQ-005](../../requirements/REQ-005-tasks-tickets/requirement.md) v4, signed
-  - spec change: [`req-005-tasks-tickets`](../../openspec/changes/req-005-tasks-tickets/proposal.md), approved
+  - spec change: [`req-005-tasks-tickets`](../../openspec/changes/archive/2026-11-24-req-005-tasks-tickets/proposal.md), approved
 - **Suite:** `e2e/tests/req-005-tasks-tickets.spec.ts`. Every test is tagged `@REQ-005 @AC-n`.
 - **Run:** the tests are **written now and run at the final verification before release** (CLAUDE.md G4):
 

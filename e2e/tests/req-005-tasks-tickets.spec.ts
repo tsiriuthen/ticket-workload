@@ -1,5 +1,5 @@
 // REQ-005: Tasks and Tickets: opening work, estimates and two-step approval
-// Plan: e2e/specs/req-005-tasks-tickets.md · Spec change: openspec/changes/req-005-tasks-tickets
+// Plan: e2e/specs/req-005-tasks-tickets.md · Spec change: openspec/changes/archive/2026-11-24-req-005-tasks-tickets
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Expected texts are the screen texts in web/src/app/core/messages.ts.

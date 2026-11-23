@@ -181,9 +181,9 @@ Also checked:
 ## REQ-005 Tasks and Tickets: opening work, estimates and two-step approval
 
 - Requirement: [REQ-005](../requirements/REQ-005-tasks-tickets/requirement.md) v4, signed by the BA on 2026-11-24 (G1)
-- Change: [`req-005-tasks-tickets`](../openspec/changes/req-005-tasks-tickets/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- Change: [`req-005-tasks-tickets`](../openspec/changes/archive/2026-11-24-req-005-tasks-tickets/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
 - Built: commit `a64cb80`, merged into `develop` as `a3b1b4f` without a pull request, at the user's request. CI on `develop` is green (run 45255146532: `api` unit and DB tests on a fresh database, and `specs`). The web build is green locally; CI has no web job.
-- Gate: **G4 met** under CLAUDE.md G4. Every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-005-tasks-tickets.md`](../e2e/specs/req-005-tasks-tickets.md). The e2e suite is **written, not run**: `playwright test --list` finds its 24 tests, and it runs at the final verification before release.
+- Gate: **G5 archived** on 2026-11-24. Current behaviour is in `openspec/specs/tasks` and `openspec/specs/projects`. G4 was met under CLAUDE.md G4. Every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-005-tasks-tickets.md`](../e2e/specs/req-005-tasks-tickets.md). The e2e suite is **written, not run**: `playwright test --list` finds its 24 tests, and it runs at the final verification before release.
 
 Code paths are relative to `api/src/modules/` and `web/src/app/`.
 - **Tests:**

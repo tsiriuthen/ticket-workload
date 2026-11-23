@@ -1,6 +1,6 @@
 # Test plan: REQ-004 projects, positions and the organisation code
 
-- Source: [requirement](../../requirements/REQ-004-projects/requirement.md) (v6, signed) and [REQ-001 v5](../../requirements/REQ-001-org-signup/requirement.md) · spec change [`req-004-projects`](../../openspec/changes/req-004-projects/proposal.md) (approved)
+- Source: [requirement](../../requirements/REQ-004-projects/requirement.md) (v6, signed) and [REQ-001 v5](../../requirements/REQ-001-org-signup/requirement.md) · spec change [`req-004-projects`](../../openspec/changes/archive/2026-11-23-req-004-projects/proposal.md) (approved)
 - Suite: `e2e/tests/req-004-projects.spec.ts`, every test tagged `@REQ-004 @AC-n`; organisation code tests for REQ-001 are in `req-001-account-org-signup.spec.ts` (`@AC-12`, `@AC-14`, `@AC-19`)
 - Run: **written now, run at the final verification before release** (CLAUDE.md G4): `npx playwright test --grep @REQ-004`
 - Data: each test makes its own organisation (code ABC unless stated), members and projects through the API, with a run id in emails and names

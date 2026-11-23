@@ -138,9 +138,9 @@ Found and fixed during G4:
 ## REQ-004 projects, positions and the organisation code (with REQ-001 v5)
 
 - Requirements: [REQ-004](../requirements/REQ-004-projects/requirement.md) v6 and [REQ-001](../requirements/REQ-001-org-signup/requirement.md) v5, signed and re-signed by the BA on 2026-11-23 (G1)
-- Change: [`req-004-projects`](../openspec/changes/req-004-projects/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Change: [`req-004-projects`](../openspec/changes/archive/2026-11-23-req-004-projects/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
 - Built: PR [Corp-T/ticket-workload#3](https://github.com/Corp-T/ticket-workload/pull/3), CI green on `api` (unit and DB tests on a fresh database) and `specs`; web build green locally (CI has no web job yet)
-- Gate: **G4 met** on 2026-11-23 under CLAUDE.md G4: every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-004-projects.md`](../e2e/specs/req-004-projects.md). The e2e suite is **written, not run**; it runs at the final verification before release.
+- Gate: **G5 archived** on 2026-11-23. Current behaviour is in `openspec/specs/projects` and `openspec/specs/organizations`. G4 was met under CLAUDE.md G4: every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-004-projects.md`](../e2e/specs/req-004-projects.md); the e2e suite is **written, not run** and runs at the final verification before release.
 
 Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `projects/domain/projects.test.ts` (and `organizations/domain/organization-input.test.ts` for the code); "db" is `api/src/db-tests/req-004.db-test.ts` (and `req-001.db-test.ts` for REQ-001 v5); "e2e" is `e2e/tests/req-004-projects.spec.ts`. Routes are in `projects/projects.routes.ts` unless noted; pages are `pages/projects.component.*` and `pages/project-detail.component.*`.
 

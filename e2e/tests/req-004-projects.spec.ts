@@ -1,5 +1,5 @@
 // REQ-004: projects, positions and the organisation code
-// Plan: e2e/specs/req-004-projects.md · Spec change: openspec/changes/req-004-projects
+// Plan: e2e/specs/req-004-projects.md · Spec change: openspec/changes/archive/2026-11-23-req-004-projects
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Expected texts are the screen texts in web/src/app/core/messages.ts.

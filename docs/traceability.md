@@ -298,12 +298,12 @@ Also checked:
 ## REQ-007 workload, overload warnings, dashboards and the member page
 
 - **Requirement:** [REQ-007](../requirements/REQ-007-overload-dashboard/requirement.md) v4, signed by the BA on 2026-11-24 (G1)
-- **Change:** [`req-007-overload-dashboard`](../openspec/changes/req-007-overload-dashboard/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Change:** [`req-007-overload-dashboard`](../openspec/changes/archive/2026-11-24-req-007-overload-dashboard/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
 - **Built:** commit `c5b944c`, merged into `develop` as `eee637e` without a pull request, at the user's request
   - CI on `develop` is green: run 45365877459, with `api` unit and DB tests on a fresh database, and `specs`
   - the web build is green locally; CI has no web job
   - the UI was checked by hand in the browser pane with sample data: dashboard, member page, project workload, and the warning in New task
-- **Gate:** **G4 met** under CLAUDE.md G4
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/workload`. G4 was met under CLAUDE.md G4:
   - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-007-overload-dashboard.md`](../e2e/specs/req-007-overload-dashboard.md)
   - the REQ-002 and REQ-003 suites were updated for the member page
   - the suite is **written, not run**: `playwright test --list` finds its 13 tests, and it runs at the final verification before release

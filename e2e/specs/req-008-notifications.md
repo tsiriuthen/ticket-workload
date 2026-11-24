@@ -2,7 +2,7 @@
 
 - **Source:**
   - requirement: [REQ-008](../../requirements/REQ-008-notifications/requirement.md) v3, signed
-  - spec change: [`req-008-notifications`](../../openspec/changes/req-008-notifications/proposal.md), approved
+  - spec change: [`req-008-notifications`](../../openspec/changes/archive/2026-11-24-req-008-notifications/proposal.md), approved
 - **Suite:** `e2e/tests/req-008-notifications.spec.ts`. Every test is tagged `@REQ-008 @AC-n`.
 - **Run:** the tests are **written now and run at the final verification before release** (CLAUDE.md G4):
 

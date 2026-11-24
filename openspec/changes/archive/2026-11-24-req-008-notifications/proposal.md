@@ -1,4 +1,4 @@
-Source: REQ-008 ([requirement](../../../requirements/REQ-008-notifications/requirement.md), review status READY in round 3, signed 2026-11-24)
+Source: REQ-008 ([requirement](../../../../requirements/REQ-008-notifications/requirement.md), review status READY in round 3, signed 2026-11-24)
 
 # Proposal: web notifications
 

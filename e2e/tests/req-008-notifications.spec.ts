@@ -1,5 +1,5 @@
 // REQ-008: web notifications, the bell, live updates, reminders and due-date alerts
-// Plan: e2e/specs/req-008-notifications.md · Spec change: openspec/changes/req-008-notifications
+// Plan: e2e/specs/req-008-notifications.md · Spec change: openspec/changes/archive/2026-11-24-req-008-notifications
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Notifications are written by event handlers, so each check waits for the dispatcher (a few seconds at most).

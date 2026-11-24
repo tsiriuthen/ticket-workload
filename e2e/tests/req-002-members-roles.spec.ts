@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, openEdit, openPendingTab, pick, saveEdit, PASSWORD, unique, uniqueEmail, type Account, type Organization } from './helpers/api';
+import { api, backToMembers, logIn, openEdit, openPendingTab, pick, saveEdit, PASSWORD, unique, uniqueEmail, type Account, type Organization } from './helpers/api';
 
 const LAST_ADMIN = 'ต้องมีแอดมินที่ Active อย่างน้อยหนึ่งคน';
 
@@ -216,7 +216,7 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
 
     await page.getByTestId(`inactivate-${admin.email}`).click();
     await expect(page.getByTestId('members-error')).toHaveText(LAST_ADMIN);
-    await page.getByTestId('edit-cancel').click();
+    await backToMembers(page); // REQ-007: editing is on the member page
     await expect(page.getByTestId(`status-${admin.email}`)).toHaveText('Active');
   });
 
@@ -227,8 +227,9 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await openEdit(page, second.email);
     await page.getByTestId(`admin-${second.email}`).uncheck();
     await saveEdit(page);
-    await expect(page.getByTestId('member-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('members-notice')).toBeVisible();
     await expect(page.getByTestId('members-error')).toHaveCount(0);
+    await backToMembers(page);
     await expect(page.getByTestId(`member-${second.email}`).getByTestId('role-admin')).toHaveCount(0);
   });
 
@@ -254,6 +255,8 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await openMembers(adminPage, admin.email, org.name);
     await openEdit(adminPage, exec.email);
     await adminPage.getByTestId(`inactivate-${exec.email}`).click();
+    await expect(adminPage.getByTestId('member-status')).toHaveText('Inactive');
+    await backToMembers(adminPage);
     await expect(adminPage.getByTestId(`status-${exec.email}`)).toHaveText('Inactive');
 
     const execPage = await (await browser.newContext()).newPage();
@@ -289,13 +292,13 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
 
     for (const email of [admin.email, emp.email]) {
       await expect(page.getByTestId(`status-${email}`)).toHaveText('Active');
-      // Email and phone are one click away, in the member's details (decision 0002).
+      // Email and phone are one click away, on the member page (decision 0002, REQ-007 BR-12).
       await page.getByTestId(`view-${email}`).click();
       const details = page.getByTestId('member-detail');
       await expect(details.getByTestId('detail-email')).toHaveText(email);
       await expect(details.getByTestId('detail-phone')).toHaveText('+66812345678');
-      await expect(details).toContainText('พนักงาน');
-      await page.getByTestId('detail-close').click();
+      await expect(page.locator('.page-head')).toContainText('พนักงาน');
+      await backToMembers(page);
       await expect(details).toHaveCount(0);
     }
     await expect(page.getByTestId(`member-${admin.email}`).getByTestId('role-admin')).toBeVisible();

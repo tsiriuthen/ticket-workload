@@ -294,3 +294,51 @@ Also checked:
 - **Not covered yet:**
   - notifications for submit and transfer requests → REQ-008 (the event is emitted)
   - overload warnings when adding Tickets or transferring → REQ-007
+
+## REQ-007 workload, overload warnings, dashboards and the member page
+
+- **Requirement:** [REQ-007](../requirements/REQ-007-overload-dashboard/requirement.md) v4, signed by the BA on 2026-11-24 (G1)
+- **Change:** [`req-007-overload-dashboard`](../openspec/changes/req-007-overload-dashboard/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `c5b944c`, merged into `develop` as `eee637e` without a pull request, at the user's request
+  - CI on `develop` is green: run 45365877459, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+  - the UI was checked by hand in the browser pane with sample data: dashboard, member page, project workload, and the warning in New task
+- **Gate:** **G4 met** under CLAUDE.md G4
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-007-overload-dashboard.md`](../e2e/specs/req-007-overload-dashboard.md)
+  - the REQ-002 and REQ-003 suites were updated for the member page
+  - the suite is **written, not run**: `playwright test --list` finds its 13 tests, and it runs at the final verification before release
+  - AC-12 and AC-13 each wait about 70 seconds
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `tasks/domain/workload.test.ts`, plus `organizations/domain/org-chart.test.ts` for the team subtree
+  - "db" is `api/src/db-tests/req-007.db-test.ts`
+  - "e2e" is `e2e/tests/req-007-overload-dashboard.spec.ts`
+- **Code:**
+  - routes are in `tasks/workload.routes.ts`
+  - pages are `pages/dashboard.component.*`, `pages/member-detail.component.*`, `pages/project-detail.component.*` and `pages/overload-warning.component.ts`
+
+| AC | Spec (workload › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Workload of a person › waiting to start does not count | `COUNTED`, `workloadOf` · GET /workload/team | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Workload of a person › submitted counts, done does not | `workloadOf` (one decimal) | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Team dashboard › head sees team and teams under it | `visibleMembers`, `teamSubtree` (`organizations`) | unit `[AC-3]` (subtree) · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Team dashboard › executives and admins see everyone; an employee sees themself | `visibleMembers` | db `[AC-4]` | `@AC-4` | db pass · e2e not run |
+| AC-5 | Team dashboard › inactive members not shown | `workloadPeople` (active only) | db `[AC-5]` | `@AC-5` | db pass · e2e not run |
+| AC-6 | Member page › an admin edits there | `pages/member-detail.component.*` (I2, I4) · PUT /members/{id}/hours | db `[AC-6]` | `@AC-6` | db pass · e2e not run |
+| AC-7 | Isolation of workload | RLS on every table read · `withOrg` | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Overload levels | `workloadOf` (S3: strictly more) | unit `[AC-8]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e not run |
+| AC-9 | Warning when choosing people | GET /workload/people (I1) · `app-overload-warning` in four dialogs (T4) | db `[AC-9]` | `@AC-9` (New task) | db pass · e2e not run · checked by hand |
+| AC-10 | Member page › an employee sees without editing | GET /workload/members/{id} · titles only for readable Tasks (S1) | db `[AC-10]` | `@AC-10` | db pass · e2e not run |
+| AC-11 | Project dashboard | GET /workload/projects/{id} (I5) · project page section | db `[AC-11]` | `@AC-11` | db pass · e2e not run · checked by hand |
+| AC-12 | Ticket over its estimate | `overEstimate` · flag on GET /tasks/{id} · tag on the Ticket card | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Member page › done Tickets show estimate against actual | `actualMinutes`, `overEstimate` | unit `[AC-13]` · db `[AC-13]` | `@AC-13` | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migration:** none; every figure is worked out from existing tables (T2).
+- **Module boundaries:** `tasks` reaches `organizations`, `projects` and `accounts` only through `contracts.ts`. The architecture test caught a unit test that imported `organizations` directly, and that test was moved (I6).
+- **Regression:**
+  - API unit tests: 94 pass
+  - DB tests: 131 pass, 117 of them for REQ-001 to REQ-006
+  - The members dialogs are gone (T3). The REQ-002 and REQ-003 e2e tests now open the member page and come back with `backToMembers`. The member page shows the same `members-notice` text as the dialog did.
+- **Not covered yet:** telling people that work has reached their step → REQ-008.

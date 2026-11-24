@@ -2,7 +2,7 @@
 
 - **Source:**
   - requirement: [REQ-007](../../requirements/REQ-007-overload-dashboard/requirement.md) v4, signed
-  - spec change: [`req-007-overload-dashboard`](../../openspec/changes/req-007-overload-dashboard/proposal.md), approved
+  - spec change: [`req-007-overload-dashboard`](../../openspec/changes/archive/2026-11-24-req-007-overload-dashboard/proposal.md), approved
 - **Suite:** `e2e/tests/req-007-overload-dashboard.spec.ts`. Every test is tagged `@REQ-007 @AC-n`.
 - **Run:** the tests are **written now and run at the final verification before release** (CLAUDE.md G4):
 

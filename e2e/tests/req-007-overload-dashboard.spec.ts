@@ -1,5 +1,5 @@
 // REQ-007: workload, overload warnings, dashboards and the member page
-// Plan: e2e/specs/req-007-overload-dashboard.md · Spec change: openspec/changes/req-007-overload-dashboard
+// Plan: e2e/specs/req-007-overload-dashboard.md · Spec change: openspec/changes/archive/2026-11-24-req-007-overload-dashboard
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Expected texts are the screen texts in web/src/app/core/messages.ts.

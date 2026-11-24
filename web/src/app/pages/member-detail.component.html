@@ -1,0 +1,93 @@
+<a class="back-link" routerLink="/members" data-testid="member-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('workload.backToMembers') }}</a>
+
+@if (notFound()) { <p class="error card" data-testid="member-not-found">{{ i18n.t('error.MEMBER_NOT_FOUND') }}</p> }
+
+@if (member(); as m) {
+  <div class="page-head">
+    <span class="person-cell"><span class="avatar avatar--lg" aria-hidden="true">{{ initialsOf(m.name) }}</span>
+      <span><h1 data-testid="member-name">{{ m.name }}</h1><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" /></span></span>
+    <span class="status-dot" [class.inactive]="m.status !== 'ACTIVE'" data-testid="member-status">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</span>
+  </div>
+
+  @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
+  @if (saved()) { <p class="notice" data-testid="member-saved">{{ i18n.t('chart.saved') }}</p> }
+
+  <div class="project-layout">
+    <section class="card">
+      <dl class="detail-list" data-testid="member-detail">
+        <dt><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('signup.email') }}</dt><dd data-testid="detail-email">{{ m.email }}</dd>
+        <dt><i class="pi pi-phone" aria-hidden="true"></i>{{ i18n.t('signup.phone') }}</dt><dd data-testid="detail-phone">{{ m.phone }}</dd>
+        <dt><i class="pi pi-sitemap" aria-hidden="true"></i>{{ i18n.t('members.team') }}</dt><dd data-testid="member-team">{{ work()?.member?.team?.name ?? '—' }}</dd>
+        <dt><i class="pi pi-clock" aria-hidden="true"></i>{{ i18n.t('members.hours') }}</dt><dd data-testid="member-hours">{{ m.hoursPerDay }}</dd>
+      </dl>
+    </section>
+
+    <section class="card workload-card" data-testid="member-workload">
+      <h2>{{ i18n.t('workload.now') }}</h2>
+      @if (work()?.workload; as w) {
+        <p class="workload-figure"><span data-testid="member-days">{{ w.days.toFixed(1) }}</span> {{ i18n.t('workload.daysUnit') }}
+          · {{ hours(w.minutes) }} {{ i18n.t('workload.hoursUnit') }}</p>
+        <p-tag [value]="i18n.t($any('level.' + w.level))" [severity]="levelSeverity(w.level)" data-testid="member-level" />
+      } @else { <p class="hint">—</p> }
+    </section>
+  </div>
+
+  @if (manager()) {
+    <section class="card" data-testid="member-dialog">
+      <h2>{{ i18n.t('members.edit') }}</h2>
+      <div class="dialog-body">
+        <fieldset class="field-group">
+          <legend>{{ i18n.t('members.roles') }}</legend>
+          <label class="checkbox"><input type="checkbox" checked disabled [attr.data-testid]="'employee-' + m.email" /> {{ i18n.t('role.employee') }}</label>
+          <label class="checkbox"><input type="checkbox" [(ngModel)]="draftAdmin" [attr.data-testid]="'admin-' + m.email" /> {{ i18n.t('role.admin') }}</label>
+          <label class="checkbox"><input type="checkbox" [(ngModel)]="draftExecutive" [attr.data-testid]="'executive-' + m.email" /> {{ i18n.t('role.executive') }}</label>
+        </fieldset>
+        <label>{{ i18n.t('members.hours') }}
+          <input pInputText class="hours" type="number" min="1" max="24" step="1" [(ngModel)]="draftHours" [attr.data-testid]="'hours-' + m.email" />
+        </label>
+        <div class="status-actions">
+          <button pButton type="button" data-testid="edit-save" [loading]="saving()" (click)="save()">{{ i18n.t('members.save') }}</button>
+          @if (m.status === 'ACTIVE') {
+            <button pButton type="button" severity="danger" [outlined]="true" [attr.data-testid]="'inactivate-' + m.email" (click)="setStatus('inactivate')">{{ i18n.t('members.inactivate') }}</button>
+          } @else {
+            <button pButton type="button" severity="success" [outlined]="true" [attr.data-testid]="'activate-' + m.email" (click)="setStatus('activate')">{{ i18n.t('members.activate') }}</button>
+          }
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (work(); as w) {
+    <section class="card">
+      <h2>{{ i18n.t('workload.openTickets') }}</h2>
+      <ng-container *ngTemplateOutlet="tickets; context: { $implicit: w.open, done: false }" />
+    </section>
+    <section class="card">
+      <h2>{{ i18n.t('workload.doneTickets') }}</h2>
+      <ng-container *ngTemplateOutlet="tickets; context: { $implicit: w.done, done: true }" />
+    </section>
+  }
+}
+
+<ng-template #tickets let-list let-done="done">
+  @if (list.length === 0) { <p class="hint">—</p> }
+  <ul class="ticket-list" [attr.data-testid]="done ? 'member-done' : 'member-open'">
+    @for (t of list; track t.ticketId) {
+      <li class="ticket" [attr.data-testid]="'member-ticket-' + t.ticketId">
+        <div class="ticket-head">
+          <span><span class="mono">{{ t.project.code }}</span>
+            @if (t.task) { <a [routerLink]="['/tasks', t.task.id]">{{ t.task.title }}</a> } @else { <span class="hint">{{ i18n.t('workload.hiddenTask') }}</span> }</span>
+          <span>
+            <p-tag [value]="i18n.t($any('ticket.' + t.status))" [severity]="ticketSeverity(t.status)" />
+            @if (t.overEstimate) { <p-tag severity="danger" icon="pi pi-clock" [value]="i18n.t('workload.overEstimate')" [attr.data-testid]="'over-' + t.ticketId" /> }
+          </span>
+        </div>
+        <div class="ticket-meta">
+          <span>{{ i18n.t('tasks.estimate') }}: {{ hours(t.estimateMinutes) }} {{ i18n.t('workload.hoursUnit') }}</span>
+          @if (done) { <span [attr.data-testid]="'actual-' + t.ticketId">{{ i18n.t('workload.actual') }}: {{ hours(t.actualMinutes) }} {{ i18n.t('workload.hoursUnit') }}</span> }
+          @if (t.startedAt) { <span>{{ i18n.t('tasks.startedAt') }}: {{ t.startedAt | date: 'd MMM y, HH:mm' }}</span> }
+        </div>
+      </li>
+    }
+  </ul>
+</ng-template>

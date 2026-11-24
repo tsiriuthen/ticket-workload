@@ -8,6 +8,8 @@ export const routes: Routes = [
   { path: 'organizations/choose', canActivate: [loggedInGuard], loadComponent: () => import('./pages/choose-organization.component').then((m) => m.ChooseOrganizationComponent) },
   { path: 'organizations/new', canActivate: [loggedInGuard], loadComponent: () => import('./pages/create-organization.component').then((m) => m.CreateOrganizationComponent) },
   { path: 'status', canActivate: [organizationGuard], loadComponent: () => import('./pages/trial-status.component').then((m) => m.TrialStatusComponent) },
+  { path: 'members/:userId', canActivate: [organizationGuard], loadComponent: () => import('./pages/member-detail.component').then((m) => m.MemberDetailComponent) },
+  { path: 'dashboard', canActivate: [organizationGuard], loadComponent: () => import('./pages/dashboard.component').then((m) => m.DashboardComponent) },
   { path: 'members', canActivate: [organizationGuard], loadComponent: () => import('./pages/members.component').then((m) => m.MembersComponent) },
   { path: 'org-chart', canActivate: [organizationGuard], loadComponent: () => import('./pages/org-chart.component').then((m) => m.OrgChartComponent) },
   { path: 'projects', canActivate: [organizationGuard], loadComponent: () => import('./pages/projects.component').then((m) => m.ProjectsComponent) },

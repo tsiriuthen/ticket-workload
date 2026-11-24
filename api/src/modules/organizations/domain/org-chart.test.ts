@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canBeInactive, canDeleteTeam, canMoveMember, headOf, placeHead, validHours, wouldCreateCycle, type TeamNode } from './org-chart.ts';
+import { canBeInactive, canDeleteTeam, canMoveMember, headOf, placeHead, teamSubtree, validHours, wouldCreateCycle, type TeamNode } from './org-chart.ts';
 
 // Sales (head Somchai, top level) > Sales North (head Somying), Sales South (head Somsak)
 const sales: TeamNode = { id: 'sales', parentId: null, headUserId: 'somchai' };
@@ -59,4 +59,15 @@ test('[REQ-003] a team cannot be moved under itself or one of its sub-teams', ()
   assert.equal(wouldCreateCycle('sales', 'north', teams), true);
   assert.equal(wouldCreateCycle('north', 'south', teams), false);
   assert.equal(wouldCreateCycle('north', null, teams), false);
+});
+
+test('[REQ-007][AC-3] a team and every team under it', () => {
+  const teams = [
+    { id: 'sales', parentId: null },
+    { id: 'north', parentId: 'sales' },
+    { id: 'north-east', parentId: 'north' },
+    { id: 'ops', parentId: null },
+  ];
+  assert.deepEqual([...teamSubtree('sales', teams)].sort(), ['north', 'north-east', 'sales']);
+  assert.deepEqual([...teamSubtree('ops', teams)], ['ops']);
 });

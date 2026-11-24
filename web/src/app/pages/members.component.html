@@ -24,73 +24,7 @@
 
 <section class="card">
   @if (notice()) { <p class="muted" data-testid="members-notice">{{ notice() }}</p> }
-  @if (error() && !editing()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
-
-  <!-- Contact details stay out of the list and open per person (REQ-002 BR-19: every member can still see them). -->
-  <p-dialog [visible]="!!viewing()" (visibleChange)="$event || viewing.set(null)" [modal]="true" [draggable]="false" [dismissableMask]="true"
-    styleClass="member-dialog" [style]="{ width: '26rem', maxWidth: 'calc(100vw - 2rem)' }">
-    <ng-template #header>
-      @if (viewing(); as m) {
-        <span class="person-cell"><span class="avatar avatar--lg" aria-hidden="true">{{ initialsOf(m.name) }}</span><span class="name">{{ m.name }}</span></span>
-      }
-    </ng-template>
-    @if (viewing(); as m) {
-      <dl class="detail-list" data-testid="member-detail">
-        <dt><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('signup.email') }}</dt><dd data-testid="detail-email">{{ m.email }}</dd>
-        <dt><i class="pi pi-phone" aria-hidden="true"></i>{{ i18n.t('signup.phone') }}</dt><dd data-testid="detail-phone">{{ m.phone }}</dd>
-        <dt><i class="pi pi-id-card" aria-hidden="true"></i>{{ i18n.t('members.roles') }}</dt><dd><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" /></dd>
-        <dt><i class="pi pi-circle" aria-hidden="true"></i>{{ i18n.t('members.status') }}</dt>
-        <dd><span class="status-dot" [class.inactive]="m.status !== 'ACTIVE'">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</span></dd>
-        <dt><i class="pi pi-sitemap" aria-hidden="true"></i>{{ i18n.t('members.team') }}</dt><dd>{{ teamName(m.teamId) || '—' }}</dd>
-        <dt><i class="pi pi-clock" aria-hidden="true"></i>{{ i18n.t('members.hours') }}</dt><dd>{{ m.hoursPerDay }}</dd>
-      </dl>
-    }
-    <ng-template #footer>
-      @if (manager() && viewing(); as m) {
-        <button pButton type="button" icon="pi pi-pencil" severity="secondary" [outlined]="true" data-testid="detail-edit" (click)="viewing.set(null); openEdit(m)">{{ i18n.t('members.edit') }}</button>
-      }
-      <button pButton type="button" data-testid="detail-close" (click)="viewing.set(null)">{{ i18n.t('members.close') }}</button>
-    </ng-template>
-  </p-dialog>
-
-  <p-dialog [visible]="!!editing()" (visibleChange)="$event || closeEdit()" [modal]="true" [draggable]="false" [dismissableMask]="true"
-    styleClass="member-dialog" [style]="{ width: '28rem', maxWidth: 'calc(100vw - 2rem)' }">
-    <ng-template #header>
-      @if (editing(); as m) {
-        <span class="person-cell"><span class="avatar avatar--lg" aria-hidden="true">{{ initialsOf(m.name) }}</span>
-          <span><span class="name">{{ m.name }}</span><span class="email">{{ m.email }}</span><span class="email">{{ m.phone }}</span></span></span>
-      }
-    </ng-template>
-    @if (editing(); as m) {
-      <div class="dialog-body" data-testid="member-dialog">
-        @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
-        <fieldset class="field-group">
-          <legend>{{ i18n.t('members.roles') }}</legend>
-          <label class="checkbox"><input type="checkbox" checked disabled [attr.data-testid]="'employee-' + m.email" /> {{ i18n.t('role.employee') }}</label>
-          <label class="checkbox"><input type="checkbox" [(ngModel)]="draftAdmin" [attr.data-testid]="'admin-' + m.email" /> {{ i18n.t('role.admin') }}</label>
-          <label class="checkbox"><input type="checkbox" [(ngModel)]="draftExecutive" [attr.data-testid]="'executive-' + m.email" /> {{ i18n.t('role.executive') }}</label>
-        </fieldset>
-        <label>{{ i18n.t('members.hours') }}
-          <input pInputText class="hours" type="number" min="1" max="24" step="1" [(ngModel)]="draftHours" [attr.data-testid]="'hours-' + m.email" />
-        </label>
-        <div class="field-group">
-          <span class="legend">{{ i18n.t('members.status') }}</span>
-          <div class="status-row">
-            <span class="status-dot" [class.inactive]="m.status !== 'ACTIVE'">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</span>
-            @if (m.status === 'ACTIVE') {
-              <button pButton type="button" size="small" severity="danger" [outlined]="true" [attr.data-testid]="'inactivate-' + m.email" (click)="setStatus(m, 'inactivate')">{{ i18n.t('members.inactivate') }}</button>
-            } @else {
-              <button pButton type="button" size="small" severity="success" [outlined]="true" [attr.data-testid]="'activate-' + m.email" (click)="setStatus(m, 'activate')">{{ i18n.t('members.activate') }}</button>
-            }
-          </div>
-        </div>
-      </div>
-    }
-    <ng-template #footer>
-      <button pButton type="button" severity="secondary" [text]="true" data-testid="edit-cancel" (click)="closeEdit()">{{ i18n.t('members.cancel') }}</button>
-      <button pButton type="button" data-testid="edit-save" [loading]="saving()" (click)="save()">{{ i18n.t('members.save') }}</button>
-    </ng-template>
-  </p-dialog>
+  @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
 
   @if (manager()) {
     <p-tabs [(value)]="tab">
@@ -122,17 +56,17 @@
       <ng-template #body let-m>
           <tr [attr.data-testid]="'member-' + m.email">
             <td>
-              <button type="button" class="person-link" [attr.data-testid]="'view-' + m.email" (click)="viewing.set(m)">
+              <a class="person-link" [routerLink]="['/members', m.userId]" [attr.data-testid]="'view-' + m.email">
                 <span class="avatar" aria-hidden="true">{{ initialsOf(m.name) }}</span><span class="name-block"><span class="name">{{ m.name }}</span><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" [showEmployee]="false" /></span>
-              </button>
+              </a>
             </td>
             <td><span class="status-dot" [class.inactive]="m.status !== 'ACTIVE'" [attr.data-testid]="'status-' + m.email">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</span></td>
             <td [attr.data-testid]="'team-' + m.email">{{ teamName(m.teamId) }}</td>
             <td class="num-cell" [attr.data-testid]="'hours-text-' + m.email">{{ m.hoursPerDay }}</td>
             @if (manager()) {
               <td class="edit-cell">
-                <button pButton type="button" icon="pi pi-pencil" [rounded]="true" [text]="true" severity="secondary"
-                  [attr.data-testid]="'edit-' + m.email" [attr.aria-label]="i18n.t('members.edit') + ' ' + m.name" (click)="openEdit(m)"></button>
+                <a pButton icon="pi pi-pencil" [rounded]="true" [text]="true" severity="secondary" [routerLink]="['/members', m.userId]"
+                  [attr.data-testid]="'edit-' + m.email" [attr.aria-label]="i18n.t('members.edit') + ' ' + m.name"></a>
               </td>
             }
           </tr>

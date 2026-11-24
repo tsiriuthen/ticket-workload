@@ -10,6 +10,7 @@ import { SelectModule } from 'primeng/select';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
+import { OverloadWarningComponent } from './overload-warning.component';
 import type { MemberOption, Project } from './projects.model';
 import { localToIso, PRIORITIES } from './tasks.model';
 
@@ -20,7 +21,7 @@ import { localToIso, PRIORITIES } from './tasks.model';
  */
 @Component({
   selector: 'app-new-task-dialog',
-  imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule],
+  imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, OverloadWarningComponent],
   templateUrl: './new-task-dialog.component.html',
 })
 export class NewTaskDialogComponent {
@@ -40,6 +41,8 @@ export class NewTaskDialogComponent {
       .filter((m) => m.status === 'ACTIVE' && m.email.toLowerCase() !== me) // BR-6: not the Requester
       .map((m) => ({ label: `${m.name} (${m.email})`, value: m.userId }));
   });
+  /** Names for the overload warning (REQ-007 BR-8). */
+  protected readonly names = computed(() => Object.fromEntries(this.members().map((m) => [m.userId, m.name])));
   protected readonly priorities = computed(() => PRIORITIES.map((p) => ({ label: this.i18n.t(`priority.${p}`), value: p })));
   private readonly errorCode = signal<string | null>(null);
   private readonly fieldCodes = signal<Record<string, string>>({});

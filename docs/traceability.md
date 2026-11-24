@@ -346,12 +346,12 @@ Also checked:
 ## REQ-008 web notifications
 
 - **Requirement:** [REQ-008](../requirements/REQ-008-notifications/requirement.md) v3, signed by the BA on 2026-11-24 (G1)
-- **Change:** [`req-008-notifications`](../openspec/changes/req-008-notifications/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Change:** [`req-008-notifications`](../openspec/changes/archive/2026-11-24-req-008-notifications/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
 - **Built:** commit `4e19fe7`, merged into `develop` as `a6fd2b9` without a pull request, at the user's request
   - CI on `develop` is green: run 45390883009, with `api` unit and DB tests on a fresh database, and `specs`
   - the web build is green locally; CI has no web job
   - the UI has not been checked by hand yet
-- **Gate:** **G4 met** under CLAUDE.md G4:
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/notifications` and the "Reminding" requirement of `openspec/specs/tasks`. G4 was met under CLAUDE.md G4:
   - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-008-notifications.md`](../e2e/specs/req-008-notifications.md)
   - the suite is **written, not run**: `playwright test --list` finds its 14 tests (AC-8 and AC-13 share one), and it runs at the final verification before release
   - AC-14 waits up to 2 minutes for the real due-date job

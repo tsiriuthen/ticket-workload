@@ -87,6 +87,8 @@ export interface TicketDetail {
   solution: string | null;
   note: string | null;
   transferTo: Person | null;
+  /** REQ-007 BR-4 */
+  overEstimate: boolean;
   actions: TicketAction[];
 }
 

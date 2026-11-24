@@ -72,6 +72,32 @@
     </section>
   </div>
 
+  @if (workload(); as w) {
+    <section class="card" data-testid="project-workload">
+      <h2>{{ i18n.t('workload.projectTitle') }}</h2>
+      <div class="task-counts" data-testid="project-task-counts">
+        @for (c of taskCounts(); track c.status) {
+          <span class="count-chip" [attr.data-testid]="'count-' + c.status">{{ i18n.t($any('taskStatus.' + c.status)) }} <strong>{{ c.count }}</strong></span>
+        } @empty { <span class="hint">{{ i18n.t('workload.noTasks') }}</span> }
+      </div>
+      @if (w.people.length) {
+        <table class="simple-table">
+          <thead><tr><th>{{ i18n.t('members.name') }}</th><th class="num-cell">{{ i18n.t('workload.hoursInProject') }}</th><th class="num-cell">{{ i18n.t('workload.days') }}</th><th>{{ i18n.t('workload.level') }}</th></tr></thead>
+          <tbody>
+            @for (p of w.people; track p.userId) {
+              <tr [attr.data-testid]="'project-person-' + p.userId">
+                <td><a [routerLink]="['/members', p.userId]">{{ p.name }}</a></td>
+                <td class="num-cell">{{ hours(p.projectMinutes) }}</td>
+                <td class="num-cell">{{ p.days.toFixed(1) }}</td>
+                <td><p-tag [value]="i18n.t($any('level.' + p.level))" [severity]="levelSeverity(p.level)" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+
   <section class="card">
     <h2>{{ i18n.t('projects.history') }}</h2>
     <ol class="history" data-testid="detail-history">

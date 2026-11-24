@@ -47,7 +47,10 @@
         <li class="ticket" [attr.data-testid]="'ticket-' + k.assignee.userId">
           <div class="ticket-head">
             <strong>{{ k.assignee.name }}</strong>
-            <p-tag [value]="i18n.t($any('ticket.' + k.status))" [severity]="ticketSeverity(k.status)" [attr.data-testid]="'ticket-status-' + k.assignee.userId" />
+            <span>
+              <p-tag [value]="i18n.t($any('ticket.' + k.status))" [severity]="ticketSeverity(k.status)" [attr.data-testid]="'ticket-status-' + k.assignee.userId" />
+              @if (k.overEstimate) { <p-tag severity="danger" icon="pi pi-clock" [value]="i18n.t('workload.overEstimate')" [attr.data-testid]="'ticket-over-' + k.assignee.userId" /> }
+            </span>
           </div>
           <div class="ticket-meta">
             <span>{{ i18n.t('tasks.estimate') }}: <span [attr.data-testid]="'ticket-estimate-' + k.assignee.userId">{{ duration(k.estimateMinutes) }}</span></span>
@@ -115,6 +118,7 @@
               <p-select name="userId" data-testid="step-assignee" [options]="memberOptions()" optionLabel="label" optionValue="value"
                 [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
             </label>
+            <app-overload-warning [userIds]="stepDraft.userId" [names]="names()" />
           }
           @case ('RESEND') {
             <p class="hint">{{ i18n.t('tasks.resendHint') }}</p>
@@ -148,6 +152,7 @@
                 <p-select name="transferTo" data-testid="step-transfer-to" [options]="teammates()" optionLabel="label" optionValue="value"
                   [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
               </label>
+              <app-overload-warning [userIds]="stepDraft.userId" [names]="names()" />
             } @else {
               <p data-testid="step-no-teammates">{{ i18n.t('tasks.noTeammates') }}</p>
             }
@@ -169,6 +174,7 @@
       @if (error()) { <p class="error" data-testid="add-error">{{ error() }}</p> }
       <p-multiselect name="assignees" data-testid="add-assignees" [options]="addOptions()" optionLabel="label" optionValue="value"
         [(ngModel)]="addDraft" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
+      <app-overload-warning [userIds]="addDraft" [names]="names()" />
       <div class="dialog-actions">
         <button pButton type="button" severity="secondary" [text]="true" (click)="adding.set(false)">{{ i18n.t('tasks.cancel') }}</button>
         <button pButton type="submit" data-testid="add-save">{{ i18n.t('tasks.addAssignees') }}</button>

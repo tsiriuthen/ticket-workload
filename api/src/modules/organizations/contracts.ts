@@ -1,5 +1,5 @@
 import type { Tx } from '../../shared/db.ts';
-import { headOf, type Head } from './domain/org-chart.ts';
+import { headOf, teamSubtree, type Head } from './domain/org-chart.ts';
 import { teamNodes } from './org-tree.ts';
 
 export type { Head } from './domain/org-chart.ts';
@@ -116,4 +116,45 @@ export async function sameTeam(tx: Tx, organizationId: string, a: string, b: str
   const to = rows.find((r) => r.userId === b);
   if (!from?.teamId) return 'NO_TEAM';
   return to?.teamId === from.teamId ? 'SAME' : 'OTHER';
+}
+
+/*
+ * Lookups for workload (REQ-007), read in the caller's transaction so RLS keeps them to the chosen organisation.
+ */
+
+export interface WorkloadPerson {
+  userId: string;
+  teamId: string | null;
+  teamName: string | null;
+  hoursPerDay: number;
+}
+
+/** Active members with their team and working hours per day (REQ-003 BR-15); all active members when no ids are given. */
+export async function workloadPeople(tx: Tx, organizationId: string, userIds?: string[]): Promise<WorkloadPerson[]> {
+  const [teams, members] = await Promise.all([
+    teamNodes(tx, organizationId),
+    tx.membership.findMany({
+      where: { organizationId, status: 'ACTIVE', ...(userIds ? { userId: { in: userIds } } : {}) },
+      select: { userId: true, teamId: true, hoursPerDay: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+  const name = new Map(teams.map((t) => [t.id, t.name]));
+  return members.map((m) => ({ userId: m.userId, teamId: m.teamId, teamName: m.teamId ? (name.get(m.teamId) ?? null) : null, hoursPerDay: m.hoursPerDay }));
+}
+
+/**
+ * Who `viewerId` sees on the team dashboard (REQ-007 BR-9, design S2): every active member for executives and admins;
+ * for a team head, the members of that team and of every team under it, plus themself; otherwise only themself.
+ */
+export async function visibleMembers(tx: Tx, organizationId: string, viewerId: string): Promise<Set<string>> {
+  const viewer = await memberAccess(tx, organizationId, viewerId);
+  if (!viewer.active) return new Set();
+  const members = await tx.membership.findMany({ where: { organizationId, status: 'ACTIVE' }, select: { userId: true, teamId: true } });
+  if (viewer.admin || viewer.executive) return new Set(members.map((m) => m.userId));
+  const teams = await teamNodes(tx, organizationId);
+  const headed = teams.find((t) => t.headUserId === viewerId);
+  if (!headed) return new Set([viewerId]);
+  const subtree = teamSubtree(headed.id, teams);
+  return new Set([viewerId, ...members.filter((m) => m.teamId && subtree.has(m.teamId)).map((m) => m.userId)]);
 }

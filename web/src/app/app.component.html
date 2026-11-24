@@ -15,10 +15,13 @@
       <a routerLink="/follow-up" routerLinkActive="active" data-testid="nav-follow-up" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.followUp') : null">
         <i class="pi pi-eye" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.followUp') }}</span>
       </a>
+      <a routerLink="/dashboard" routerLinkActive="active" data-testid="nav-dashboard" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.dashboard') : null">
+        <i class="pi pi-chart-bar" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.dashboard') }}</span>
+      </a>
       <a routerLink="/status" routerLinkActive="active" data-testid="nav-status" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.status') : null">
         <i class="pi pi-chart-line" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.status') }}</span>
       </a>
-      <a routerLink="/members" routerLinkActive="active" data-testid="nav-members" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.members') : null">
+      <a routerLink="/members" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }" data-testid="nav-members" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.members') : null">
         <i class="pi pi-users" aria-hidden="true"></i><span class="label">{{ i18n.t('nav.members') }}</span>
       </a>
       <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart" (click)="collapsed.set(true)" [attr.title]="collapsed() ? i18n.t('nav.chart') : null">

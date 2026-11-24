@@ -1,0 +1,31 @@
+<div class="page-head">
+  <div>
+    <h1>{{ i18n.t('workload.dashboardTitle') }}</h1>
+    <p class="hint">{{ i18n.t('workload.dashboardHint') }}</p>
+  </div>
+</div>
+
+@if (rows(); as list) {
+  <p-table class="card workload-table" [value]="list" data-testid="dashboard-table" [tableStyle]="{ 'min-width': '40rem' }">
+    <ng-template #header>
+      <tr>
+        <th>{{ i18n.t('members.name') }}</th>
+        <th>{{ i18n.t('members.team') }}</th>
+        <th class="num-cell">{{ i18n.t('workload.hoursNow') }}</th>
+        <th class="num-cell">{{ i18n.t('workload.days') }}</th>
+        <th class="num-cell">{{ i18n.t('members.hours') }}</th>
+        <th>{{ i18n.t('workload.level') }}</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-r>
+      <tr [attr.data-testid]="'dash-' + r.userId">
+        <td><a [routerLink]="['/members', r.userId]" [attr.data-testid]="'dash-open-' + r.userId">{{ r.name }}</a></td>
+        <td>{{ r.team?.name ?? '—' }}</td>
+        <td class="num-cell">{{ hours(r.minutes) }}</td>
+        <td class="num-cell" [attr.data-testid]="'dash-days-' + r.userId">{{ r.days.toFixed(1) }}</td>
+        <td class="num-cell">{{ r.hoursPerDay }}</td>
+        <td><p-tag [value]="i18n.t($any('level.' + r.level))" [severity]="severity(r.level)" [attr.data-testid]="'dash-level-' + r.userId" /></td>
+      </tr>
+    </ng-template>
+  </p-table>
+}

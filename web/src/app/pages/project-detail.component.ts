@@ -13,6 +13,7 @@ import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { NewTaskDialogComponent } from './new-task-dialog.component';
+import { hours, LEVEL_SEVERITY, type ProjectWorkload } from './workload.model';
 import { STATUS_SEVERITY, type HistoryEntry, type MemberOption, type Project, type StatusAction } from './projects.model';
 
 /**
@@ -66,6 +67,17 @@ export class ProjectDetailComponent implements OnInit {
     const r = await firstValueFrom(this.http.get<{ project: Project; history: HistoryEntry[] }>(`/api/projects/${this.id()}`));
     this.project.set(r.project);
     this.history.set(r.history);
+    this.workload.set(await firstValueFrom(this.http.get<ProjectWorkload>(`/api/workload/projects/${this.id()}`)));
+  }
+
+  /** REQ-007 BR-14, BR-15: people with unfinished Tickets here, and Task counts by status. */
+  protected readonly workload = signal<ProjectWorkload | null>(null);
+  protected readonly hours = hours;
+  protected levelSeverity(level: string) {
+    return LEVEL_SEVERITY[level as keyof typeof LEVEL_SEVERITY];
+  }
+  protected taskCounts(): { status: string; count: number }[] {
+    return Object.entries(this.workload()?.taskCounts ?? {}).map(([status, count]) => ({ status, count }));
   }
 
   private async loadMembers(): Promise<void> {

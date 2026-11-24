@@ -3,6 +3,7 @@ import type { AppModule } from '../../shared/module.ts';
 import { PROJECT_STATUS_CHANGED, type ProjectStatusChangedV1 } from '../projects/contracts.ts';
 import { TICKET_CANCELLED, type TicketCancelledV1 } from './events.ts';
 import { taskRoutes } from './tasks.routes.ts';
+import { workloadRoutes } from './workload.routes.ts';
 
 /**
  * Tasks and Tickets (REQ-005): opening work, estimates, two-step approval, revisions, Todo and Follow up.
@@ -12,6 +13,7 @@ export const tasksModule: AppModule = {
   name: 'tasks',
   register(server, { events }) {
     server.route(taskRoutes);
+    server.route(workloadRoutes); // REQ-007
 
     // REQ-005 BR-27: closing a project cancels every Ticket of it that is not cancelled, with one history entry per
     // Task. Idempotent through onceFor; each Ticket is updated only from its status as read (design, Concurrency).

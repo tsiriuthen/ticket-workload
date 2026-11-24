@@ -29,3 +29,8 @@
 @media (max-width: 640px) {
   .form-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Chips of chosen people wrap inside dialogs instead of widening them */
+.dialog-body { min-width: 0; }
+.dialog-body .p-multiselect { max-width: 100%; }
+.dialog-body .p-multiselect-label { flex-wrap: wrap; white-space: normal; }

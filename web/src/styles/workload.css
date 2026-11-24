@@ -1,0 +1,17 @@
+/* Workload (REQ-007): dashboard, member page, project workload and the overload warning */
+
+.workload-table .p-datatable-thead > tr > th { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-tertiary); white-space: nowrap; }
+.workload-table .p-datatable-tbody > tr > td { font-size: var(--text-sm); }
+.workload-card .workload-figure { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
+.workload-card .workload-figure span { font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.overload-warning { align-items: flex-start; }
+.overload-warning ul { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
+.task-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.count-chip { border: 1px solid var(--color-border); border-radius: 999px; padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.simple-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.simple-table th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-tertiary); padding: var(--space-2); border-bottom: 1px solid var(--color-border); }
+.simple-table td { padding: var(--space-2); border-bottom: 1px solid var(--color-border); }
+.num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+a.person-link { color: inherit; text-decoration: none; }
+.ticket-head .mono { margin-right: var(--space-2); }
+.simple-table th.num-cell { text-align: right; }

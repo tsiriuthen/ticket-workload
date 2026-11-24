@@ -25,6 +25,7 @@
       <p-multiselect name="assignees" data-testid="new-task-assignees" [options]="people()" optionLabel="label" optionValue="value"
         [(ngModel)]="draft.assigneeUserIds" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
     </label>
+    <app-overload-warning [userIds]="draft.assigneeUserIds" [names]="names()" />
     <div class="dialog-actions">
       <button pButton type="button" severity="secondary" [text]="true" (click)="visible.set(false)">{{ i18n.t('tasks.cancel') }}</button>
       <button pButton type="submit" data-testid="new-task-submit" [loading]="sending()">{{ i18n.t('tasks.create') }}</button>

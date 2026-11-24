@@ -29,6 +29,7 @@ import {
   type TicketAction,
   type TicketStatus,
 } from './domain/tasks.ts';
+import { overEstimate } from './domain/workload.ts';
 import { TICKET_CANCELLED, TICKET_CHANGED, type TicketCancelledV1, type TicketChangedV1 } from './events.ts';
 
 // REQ-005 v5 and REQ-006: Tasks, Tickets, estimates, two-step approval, revisions, work, transfers, Todo and Follow up.
@@ -585,6 +586,7 @@ export const taskRoutes: ServerRoute[] = [
           solution: t.solution,
           note: t.note,
           transferTo: t.transferToUserId ? person(t.transferToUserId) : null,
+          overEstimate: overEstimate({ status: t.status as TicketStatus, estimateMinutes: t.estimateMinutes, startedAt: t.startedAt, doneAt: t.doneAt }, new Date()), // REQ-007 BR-4
           actions: actions.get(t.id) ?? [],
         })),
         history: history.map((x) => ({ at: x.at, action: x.action, ticketId: x.ticketId, actor: x.actorUserId ? person(x.actorUserId) : null, details: x.details })),

@@ -12,6 +12,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
+import { OverloadWarningComponent } from './overload-warning.component';
 import type { MemberOption } from './projects.model';
 import {
   isoToLocal,
@@ -65,7 +66,7 @@ interface ChartMember {
  */
 @Component({
   selector: 'app-task-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, OverloadWarningComponent],
   templateUrl: './task-detail.component.html',
 })
 export class TaskDetailComponent implements OnInit {
@@ -85,6 +86,11 @@ export class TaskDetailComponent implements OnInit {
   protected readonly saved = signal(false);
   protected readonly priorities = computed(() => PRIORITIES.map((p) => ({ label: this.i18n.t(`priority.${p}`), value: p })));
   private readonly members = signal<MemberOption[]>([]);
+  /** Names for the overload warning (REQ-007 BR-8): members and teammates. */
+  protected readonly names = computed(() => ({
+    ...Object.fromEntries(this.members().map((m) => [m.userId, m.name])),
+    ...Object.fromEntries(this.teammates().map((t) => [t.value, t.label.replace(/ \(.*\)$/, '')])),
+  }));
   protected readonly memberOptions = computed(() =>
     this.members()
       .filter((m) => m.status === 'ACTIVE')

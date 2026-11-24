@@ -407,6 +407,31 @@ const th = {
   'error.TRANSFER_NO_TEAM': 'คุณยังไม่มีทีม จึงโอนงานไม่ได้',
   'error.TASK_CLOSED': 'Task นี้เสร็จหรือยกเลิกแล้ว เปิด Task ใหม่แทน',
   'error.TASK_NOT_ALL_DONE': 'Mark as Done ได้เมื่องานทุกใบเสร็จแล้ว',
+
+  // REQ-007 workload
+  'nav.dashboard': 'Dashboard',
+  'level.OK': 'รับเพิ่มได้',
+  'level.NEAR': 'ใกล้ล้น',
+  'level.OVER': 'งานล้น',
+  'workload.dashboardTitle': 'Dashboard ภาระงาน',
+  'workload.dashboardHint': 'ภาระงานนับ Ticket ที่กำลังทำ ส่งงาน และ Recheck เทียบกับชั่วโมงทำงานต่อวัน',
+  'workload.hoursNow': 'ชั่วโมงที่ค้าง',
+  'workload.days': 'วันงานค้าง',
+  'workload.level': 'ระดับ',
+  'workload.now': 'ภาระงานตอนนี้',
+  'workload.daysUnit': 'วันงานค้าง',
+  'workload.hoursUnit': 'ชม.',
+  'workload.openTickets': 'Ticket ที่ยังไม่จบ',
+  'workload.doneTickets': 'Ticket ที่ Done แล้ว',
+  'workload.actual': 'ใช้จริง',
+  'workload.overEstimate': 'เกินเวลาประเมิน',
+  'workload.hiddenTask': 'Task ที่คุณไม่ได้เกี่ยวข้อง',
+  'workload.backToMembers': 'กลับไปรายชื่อสมาชิก',
+  'workload.projectTitle': 'ภาระงานในโปรเจกต์',
+  'workload.hoursInProject': 'ชั่วโมงในโปรเจกต์นี้',
+  'workload.noTasks': 'ยังไม่มี Task',
+  'workload.warnOver': '{name} งานล้นอยู่แล้ว ({days} วันงานค้าง)',
+  'workload.warnNear': '{name} ใกล้ล้น ({days} วันงานค้าง)',
 } as const;
 
 export type MessageKey = keyof typeof th;
@@ -806,6 +831,31 @@ const en: Record<MessageKey, string> = {
   'error.TRANSFER_NO_TEAM': 'You are not in a team, so you cannot transfer',
   'error.TASK_CLOSED': 'This Task is done or cancelled; open a new Task',
   'error.TASK_NOT_ALL_DONE': 'Mark as Done is possible once all work is done',
+
+  // REQ-007 workload
+  'nav.dashboard': 'Dashboard',
+  'level.OK': 'Has room',
+  'level.NEAR': 'Nearly overloaded',
+  'level.OVER': 'Overloaded',
+  'workload.dashboardTitle': 'Workload dashboard',
+  'workload.dashboardHint': 'Workload counts Tickets in progress, submitted and in Recheck, against hours per day',
+  'workload.hoursNow': 'Hours',
+  'workload.days': 'Days of work',
+  'workload.level': 'Level',
+  'workload.now': 'Current workload',
+  'workload.daysUnit': 'days of work',
+  'workload.hoursUnit': 'h',
+  'workload.openTickets': 'Tickets not yet finished',
+  'workload.doneTickets': 'Done Tickets',
+  'workload.actual': 'Actual',
+  'workload.overEstimate': 'Over estimate',
+  'workload.hiddenTask': 'A Task you are not involved in',
+  'workload.backToMembers': 'Back to members',
+  'workload.projectTitle': 'Workload in this project',
+  'workload.hoursInProject': 'Hours in this project',
+  'workload.noTasks': 'No Tasks yet',
+  'workload.warnOver': '{name} is already overloaded ({days} days of work)',
+  'workload.warnNear': '{name} is nearly overloaded ({days} days of work)',
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { th, en };

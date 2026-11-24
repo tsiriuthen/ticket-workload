@@ -342,3 +342,58 @@ Also checked:
   - DB tests: 131 pass, 117 of them for REQ-001 to REQ-006
   - The members dialogs are gone (T3). The REQ-002 and REQ-003 e2e tests now open the member page and come back with `backToMembers`. The member page shows the same `members-notice` text as the dialog did.
 - **Not covered yet:** telling people that work has reached their step → REQ-008.
+
+## REQ-008 web notifications
+
+- **Requirement:** [REQ-008](../requirements/REQ-008-notifications/requirement.md) v3, signed by the BA on 2026-11-24 (G1)
+- **Change:** [`req-008-notifications`](../openspec/changes/req-008-notifications/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `4e19fe7`, merged into `develop` as `a6fd2b9` without a pull request, at the user's request
+  - CI on `develop` is green: run 45390883009, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+  - the UI has not been checked by hand yet
+- **Gate:** **G4 met** under CLAUDE.md G4:
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-008-notifications.md`](../e2e/specs/req-008-notifications.md)
+  - the suite is **written, not run**: `playwright test --list` finds its 14 tests (AC-8 and AC-13 share one), and it runs at the final verification before release
+  - AC-14 waits up to 2 minutes for the real due-date job
+- **Live updates (client question R29-Q5):** Server-Sent Events (design T4). The web reads `GET /notifications/stream` with fetch, so the token goes in a header. It reconnects by itself and reloads the list after a drop.
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `notifications/domain/recipients.test.ts` and `tasks/domain/reminders.test.ts`
+  - "db" is `api/src/db-tests/req-008.db-test.ts`
+  - "e2e" is `e2e/tests/req-008-notifications.spec.ts`
+- **Code:**
+  - the module is `notifications/`: `handlers.ts` (subscribers), `notifications.routes.ts` (list, read, read all, delete, stream), `live.ts`, `store.ts`, `index.ts` (30-day clean-up)
+  - reminders are `POST /tickets/{id}/remind` in `tasks/tasks.routes.ts`; the due-date job is `tasks/due-reminders.ts`
+  - the web parts are `core/notifications.service.ts`, `pages/notification-bell.component.*` and the Remind row in `pages/task-detail.component.*`
+
+| AC | Spec (notifications › … / tasks › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Bell › new notification opens the Task | `createdEvents` (tasks) · `stepTarget` · bell `link()` | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Ticket steps › estimate and time approval | `stepTarget` with `turnOf` (T2) · `headIds` | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Ticket steps › submit and Recheck | `stepTarget` | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Ticket steps › transfer request | `transferToUserId` on `task.ticket-changed.v1` | unit `[AC-4]` · db `[AC-4]` | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Cancelled Tickets | `task.ticket-cancelled.v1` subscriber, one per Ticket (S2) | unit `[AC-5]` · db `[AC-5]` | `@AC-5` | unit pass · db pass · e2e not run |
+| AC-6 | The actor is not told | `stepTarget`, `headRecipients` skip the actor | unit `[AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Bell › read all | POST /notifications/read-all, /{id}/read | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Organisations › only the chosen one | RLS `notification_owner` · stream filter by organisation | db `[AC-8]` | `@AC-8` | db pass · e2e not run |
+| AC-9 | Reminding › assignee, once a day | `remindTarget`, `nextRemindAt` · compare-and-set on `lastRemindedAt` | unit `[AC-9]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e not run |
+| AC-10 | Reminding › the head | `task.reminded.v1` with target HEAD · `headIds` | unit `[AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Live › without reloading | `live.ts`, GET /notifications/stream (T4) · `NotificationsService.connect` | db `[AC-11]` (real stream) | `@AC-11` | db pass · e2e not run |
+| AC-12 | Roles and positions | `organization.member-roles-changed.v1`, `project.positions-changed.v1` | db `[AC-12]` | `@AC-12` | db pass · e2e not run |
+| AC-13 | Organisations › invitations in every organisation | `organization.invitation-created.v1` · null organisation, `app.notify_account` (T3) | db `[AC-13]` | `@AC-13` | db pass · e2e not run |
+| AC-14 | Due dates | `dueKinds`, `dueWindow` · `runDueReminders` · `TaskDueReminder` key (T5) | unit `[AC-14]` · db `[AC-14]` | `@AC-14` (30 minutes before) | unit pass · db pass · e2e not run |
+| AC-15 | Keeping › 30 days and delete | `keepSince` · `cleanupNotifications` · DELETE /notifications/{id} | unit `[AC-15]` · db `[AC-15]` | `@AC-15` (delete) | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migrations:**
+  - `20261125200000_req008_notifications` is additive: two enums, two tables and `Ticket.lastRemindedAt`, with RLS
+  - `20261125200100_req008_cleanup_read` was added during G3. The DB test found that the clean-up deleted nothing, because PostgreSQL also applies SELECT policies to the rows a DELETE with a WHERE reads
+- **Events:** the new fields on the task events are additive. A `task.ticket-changed.v1` written before REQ-008 is skipped, because it lacks the Requester.
+- **Redelivery:** a redelivered event adds no second notification (db test); `onceFor` with `notifications.*` consumers.
+- **Module boundaries:** `notifications` reads only its own table and reaches `tasks`, `organizations`, `projects` and `accounts` through `contracts.ts`; the architecture test passes.
+- **Regression:**
+  - API unit tests: 108 pass
+  - DB tests: 147 pass, 131 of them for REQ-001 to REQ-007
+  - web unit tests: 5 pass
+- **Known limit:** an open stream is not closed when its token expires. The next reconnect after expiry gets 401 and logs out.

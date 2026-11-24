@@ -25,7 +25,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 1.6 Database tests:
   - REQ-008 AC-1 to AC-15 the API can show; live stream (AC-11) through an injected request
   - redelivered events; double reminders; two due-date runs
-- [ ] 1.7 Architecture test passes; CI green on `develop` (G3)
+- [x] 1.7 Architecture test passes; CI green on `develop` (G3)
 
 ## 2. web/
 - [x] 2.1 Bell with unread badge and panel (list, read, read all, delete), opening the related page
@@ -34,6 +34,6 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 2.4 Thai and English sentences for every notification type; `src/styles/notifications.css`; templates in `.html` files
 
 ## 3. e2e (written per AC, run at final verification: CLAUDE.md G4)
-- [ ] 3.1 Test plan `e2e/specs/req-008-notifications.md` mapping AC-1 to AC-15
-- [ ] 3.2 `e2e/tests/req-008-notifications.spec.ts`, one test per AC tagged `@REQ-008 @AC-n` (AC-14 and AC-15 checked through the API or the DB tests where time cannot be moved)
-- [ ] 3.3 Add the REQ-008 section to `docs/traceability.md`
+- [x] 3.1 Test plan `e2e/specs/req-008-notifications.md` mapping AC-1 to AC-15
+- [x] 3.2 `e2e/tests/req-008-notifications.spec.ts`, one test per AC tagged `@REQ-008 @AC-n` (AC-14 and AC-15 checked through the API or the DB tests where time cannot be moved)
+- [x] 3.3 Add the REQ-008 section to `docs/traceability.md`

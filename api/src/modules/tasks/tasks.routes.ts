@@ -29,8 +29,9 @@ import {
   type TicketAction,
   type TicketStatus,
 } from './domain/tasks.ts';
+import { nextRemindAt, REMIND_GAP_MS, remindTarget } from './domain/reminders.ts';
 import { overEstimate } from './domain/workload.ts';
-import { TICKET_CANCELLED, TICKET_CHANGED, type TicketCancelledV1, type TicketChangedV1 } from './events.ts';
+import { TASK_REMINDED, TICKET_CANCELLED, TICKET_CHANGED, type TaskRemindedV1, type TicketCancelledV1, type TicketChangedV1 } from './events.ts';
 
 // REQ-005 v5 and REQ-006: Tasks, Tickets, estimates, two-step approval, revisions, work, transfers, Todo and Follow up.
 
@@ -113,7 +114,7 @@ async function compareAndSet(tx: Tx, ticket: LoadedTicket, data: Prisma.TicketUn
   if (count === 0) throw new DomainError('TICKET_STATE_CHANGED', 409);
 }
 
-async function cancelledEvent(tx: Tx, ticket: LoadedTicket, actorUserId: string, reason: TicketCancelledV1['reason']) {
+async function cancelledEvent(tx: Tx, task: LoadedTask, ticket: LoadedTicket, actorUserId: string, reason: TicketCancelledV1['reason']) {
   const payload: TicketCancelledV1 = {
     organizationId: ticket.organizationId,
     taskId: ticket.taskId,
@@ -122,6 +123,7 @@ async function cancelledEvent(tx: Tx, ticket: LoadedTicket, actorUserId: string,
     actorUserId,
     reason,
     at: new Date().toISOString(),
+    taskTitle: task.title,
   };
   await publish(tx, { organizationId: ticket.organizationId, type: TICKET_CANCELLED, aggregateId: ticket.taskId, payload });
 }
@@ -139,7 +141,17 @@ interface StepBody {
   note?: unknown;
 }
 
-async function changedEvent(tx: Tx, ticket: LoadedTicket, assigneeUserId: string, actorUserId: string, action: TicketAction, to: TicketStatus) {
+async function changedEvent(
+  tx: Tx,
+  task: LoadedTask,
+  ticket: LoadedTicket,
+  assigneeUserId: string,
+  actorUserId: string,
+  action: TicketAction,
+  to: TicketStatus,
+  transferToUserId: string | null,
+) {
+  const statuses = task.tickets.map((t) => (t.id === ticket.id ? to : (t.status as TicketStatus)));
   const payload: TicketChangedV1 = {
     organizationId: ticket.organizationId,
     taskId: ticket.taskId,
@@ -150,8 +162,38 @@ async function changedEvent(tx: Tx, ticket: LoadedTicket, assigneeUserId: string
     from: ticket.status as TicketStatus,
     to,
     at: new Date().toISOString(),
+    requesterUserId: task.requesterUserId,
+    transferToUserId,
+    taskTitle: task.title,
+    taskAllDone: taskStatus(statuses, task.markedDoneAt !== null) === 'ALL_DONE',
   };
   await publish(tx, { organizationId: ticket.organizationId, type: TICKET_CHANGED, aggregateId: ticket.taskId, payload });
+}
+
+/** New Tickets wait for estimate: tell their assignees (REQ-008 BR-3, "ได้รับ Assign"). */
+async function createdEvents(tx: Tx, task: { id: string; organizationId: string; title: string; requesterUserId: string }, assigneeUserIds: string[], actorUserId: string) {
+  const tickets = await tx.ticket.findMany({
+    where: { organizationId: task.organizationId, taskId: task.id, assigneeUserId: { in: assigneeUserIds }, status: 'WAITING_ESTIMATE' },
+    select: { id: true, assigneeUserId: true },
+  });
+  for (const t of tickets) {
+    const payload: TicketChangedV1 = {
+      organizationId: task.organizationId,
+      taskId: task.id,
+      ticketId: t.id,
+      assigneeUserId: t.assigneeUserId,
+      actorUserId,
+      action: 'CREATED',
+      from: 'NEW',
+      to: 'WAITING_ESTIMATE',
+      at: new Date().toISOString(),
+      requesterUserId: task.requesterUserId,
+      transferToUserId: null,
+      taskTitle: task.title,
+      taskAllDone: false,
+    };
+    await publish(tx, { organizationId: task.organizationId, type: TICKET_CHANGED, aggregateId: task.id, payload });
+  }
 }
 
 /** REQ-006 BR-10, BR-11: the person asked must be active, in the same team, not the Requester, with no live Ticket here. */
@@ -320,10 +362,10 @@ async function ticketStep(claims: OrgClaims, ticketId: string, action: TicketAct
         await compareAndSet(tx, ticket, { status: to, ...clearTransfer });
         if (ticket.transferToUserId) await tx.taskParticipant.deleteMany({ where: { taskId: task.id, userId: ticket.transferToUserId, role: 'TRANSFER_TARGET' } });
         await record(tx, task, ticket.id, me, 'CANCELLED');
-        await cancelledEvent(tx, ticket, me, 'REQUESTER'); // REQ-005 BR-19, for REQ-008 (design T3)
+        await cancelledEvent(tx, task, ticket, me, 'REQUESTER'); // REQ-005 BR-19, for REQ-008 (design T3)
         break;
     }
-    await changedEvent(tx, ticket, assignee, me, action, to); // REQ-006 design T3, for REQ-008
+    await changedEvent(tx, task, ticket, assignee, me, action, to, action === 'REQUEST_TRANSFER' ? normaliseText(body.userId) : null); // REQ-006 T3, REQ-008
     return { status: to };
   });
 }
@@ -520,6 +562,7 @@ export const taskRoutes: ServerRoute[] = [
           ],
         });
         await record(tx, t, null, claims.sub, 'CREATED', { assignees: body.assigneeUserIds });
+        await createdEvents(tx, t, body.assigneeUserIds, claims.sub); // REQ-008
         return t;
       });
       return h.response({ task: { id: task.id, revision: 1 } }).code(201);
@@ -587,6 +630,8 @@ export const taskRoutes: ServerRoute[] = [
           note: t.note,
           transferTo: t.transferToUserId ? person(t.transferToUserId) : null,
           overEstimate: overEstimate({ status: t.status as TicketStatus, estimateMinutes: t.estimateMinutes, startedAt: t.startedAt, doneAt: t.doneAt }, new Date()), // REQ-007 BR-4
+          // REQ-008 BR-7, BR-8: the Requester may remind; `remindAgainAt` is set while the 24 hours have not passed
+          remind: isRequester && remindTarget(t.status as TicketStatus) ? { target: remindTarget(t.status as TicketStatus), againAt: nextRemindAt(t.lastRemindedAt, new Date()) } : null,
           actions: actions.get(t.id) ?? [],
         })),
         history: history.map((x) => ({ at: x.at, action: x.action, ticketId: x.ticketId, actor: x.actorUserId ? person(x.actorUserId) : null, details: x.details })),
@@ -690,6 +735,7 @@ export const taskRoutes: ServerRoute[] = [
             skipDuplicates: true,
           });
           await record(tx, task, null, claims.sub, 'TICKETS_ADDED', { assignees: assigneeUserIds });
+          await createdEvents(tx, task, assigneeUserIds, claims.sub); // REQ-008
           return assigneeUserIds.length;
         });
         return h.response({ added }).code(201);
@@ -719,6 +765,53 @@ export const taskRoutes: ServerRoute[] = [
         await tx.task.update({ where: { id }, data: { markedDoneAt: now, markedDoneBy: claims.sub } });
         await record(tx, task, null, claims.sub, 'MARKED_DONE');
         return { status: 'DONE', markedDoneAt: now };
+      });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/tickets/{id}/remind',
+    options: {
+      description: 'Requester reminds the assignee (waiting for estimate) or the head (waiting for approval), once a day (REQ-008 BR-7, BR-8, AC-9, AC-10)',
+      validate: { params: Joi.object({ id: ID.required() }), payload: Joi.object().allow(null) },
+    },
+    handler: async (request) => {
+      const claims = requireActiveMember(request);
+      const { id } = request.params as { id: string };
+      const now = new Date();
+      return withOrg(claims.sub, claims.orgId, async (tx) => {
+        const found = await tx.ticket.findFirst({ where: { id, organizationId: claims.orgId }, select: { taskId: true } });
+        if (!found) throw new DomainError('TICKET_NOT_FOUND', 404);
+        const task = await loadTask(tx, claims.orgId, found.taskId);
+        const ticket = task.tickets.find((t) => t.id === id)!;
+        if (task.requesterUserId !== claims.sub) {
+          if (!(await canRead(tx, claims.orgId, claims.sub, task))) throw new DomainError('TICKET_NOT_FOUND', 404);
+          throw new DomainError('TASK_FORBIDDEN', 403);
+        }
+        const target = remindTarget(ticket.status as TicketStatus);
+        if (!target) throw new DomainError('REMIND_NOT_ALLOWED', 409);
+        // design, Concurrency: two clicks give one reminder and one 409
+        const { count } = await tx.ticket.updateMany({
+          where: { id, status: ticket.status, OR: [{ lastRemindedAt: null }, { lastRemindedAt: { lte: new Date(now.getTime() - REMIND_GAP_MS) } }] },
+          data: { lastRemindedAt: now },
+        });
+        if (count === 0) {
+          const fresh = await tx.ticket.findUniqueOrThrow({ where: { id }, select: { status: true, lastRemindedAt: true } });
+          if (fresh.status !== ticket.status) throw new DomainError('TICKET_STATE_CHANGED', 409);
+          throw new DomainError('REMIND_TOO_SOON', 409, { againAt: nextRemindAt(fresh.lastRemindedAt, now)?.toISOString() ?? null });
+        }
+        const payload: TaskRemindedV1 = {
+          organizationId: claims.orgId,
+          taskId: task.id,
+          ticketId: id,
+          taskTitle: task.title,
+          target,
+          assigneeUserId: ticket.assigneeUserId,
+          actorUserId: claims.sub,
+          at: now.toISOString(),
+        };
+        await publish(tx, { organizationId: claims.orgId, type: TASK_REMINDED, aggregateId: task.id, payload });
+        return { target, againAt: new Date(now.getTime() + REMIND_GAP_MS) };
       });
     },
   },

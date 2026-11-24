@@ -67,6 +67,13 @@
           @if (k.newerRevision) {
             <p class="warning-box small" [attr.data-testid]="'ticket-newer-' + k.assignee.userId"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ i18n.t('tasks.newerRevision') }}</p>
           }
+          @if (k.remind; as r) {
+            <div class="remind-row">
+              <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-megaphone" [disabled]="!!r.againAt"
+                [attr.data-testid]="'act-REMIND-' + k.assignee.userId" (click)="remind(k)" [label]="i18n.t(r.target === 'HEAD' ? 'tasks.remindHead' : 'tasks.remind')"></button>
+              @if (r.againAt) { <span class="muted remind-again" [attr.data-testid]="'remind-again-' + k.assignee.userId">{{ i18n.t('tasks.remindAgainAt').replace('{time}', (r.againAt | date: 'd MMM, HH:mm') ?? '') }}</span> }
+            </div>
+          }
           @if (k.actions.length) {
             <div class="status-actions">
               @for (a of k.actions; track a) {

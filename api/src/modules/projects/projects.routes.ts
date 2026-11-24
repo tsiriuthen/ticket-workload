@@ -22,7 +22,21 @@ import {
   type Rights,
   type StatusAction,
 } from './domain/projects.ts';
-import { PROJECT_STATUS_CHANGED, type ProjectStatusChangedV1 } from './contracts.ts';
+import { PROJECT_POSITIONS_CHANGED, PROJECT_STATUS_CHANGED, type PositionChange, type ProjectPositionsChangedV1, type ProjectStatusChangedV1 } from './contracts.ts';
+
+/** REQ-008 BR-6: tell people set as or removed from a position. */
+async function positionsEvent(tx: Tx, p: { id: string; organizationId: string; code: string; name: string }, actorUserId: string, changes: PositionChange[]) {
+  if (changes.length === 0) return;
+  const payload: ProjectPositionsChangedV1 = { organizationId: p.organizationId, projectId: p.id, projectCode: p.code, projectName: p.name, changes, actorUserId, at: new Date().toISOString() };
+  await publish(tx, { organizationId: p.organizationId, type: PROJECT_POSITIONS_CHANGED, aggregateId: p.id, payload });
+}
+
+function diff(before: string[], after: string[], position: PositionChange['position']): PositionChange[] {
+  return [
+    ...after.filter((u) => !before.includes(u)).map((userId) => ({ userId, position, change: 'ADDED' as const })),
+    ...before.filter((u) => !after.includes(u)).map((userId) => ({ userId, position, change: 'REMOVED' as const })),
+  ];
+}
 
 // REQ-004: projects, positions, statuses, archive and history. REQ-001 v5 supplies the organisation code.
 
@@ -321,6 +335,7 @@ export const projectRoutes: ServerRoute[] = [
         if (p.ownerUserId === userId) return;
         await tx.project.update({ where: { id }, data: { ownerUserId: userId } });
         await record(tx, p, claims.sub, 'OWNER_SET', { from: p.ownerUserId, to: userId });
+        await positionsEvent(tx, p, claims.sub, diff(p.ownerUserId ? [p.ownerUserId] : [], [userId], 'OWNER'));
       });
       return { ownerUserId: userId };
     },
@@ -354,6 +369,7 @@ export const projectRoutes: ServerRoute[] = [
         });
         const before = (kind: string) => p.positions.filter((x) => x.position === kind).map((x) => x.userId);
         await record(tx, p, claims.sub, 'POSITIONS_CHANGED', { managers: { from: before('MANAGER'), to: managers }, seniors: { from: before('SENIOR'), to: seniors } });
+        await positionsEvent(tx, p, claims.sub, [...diff(before('MANAGER'), managers, 'MANAGER'), ...diff(before('SENIOR'), seniors, 'SENIOR')]);
       });
       return { managers, seniors };
     },

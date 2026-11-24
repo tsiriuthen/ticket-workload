@@ -6,6 +6,7 @@ import { SelectModule } from 'primeng/select';
 import { initials } from './core/initials';
 import { I18nService } from './core/i18n.service';
 import { SessionService } from './core/session.service';
+import { NotificationBellComponent } from './pages/notification-bell.component';
 
 /** Language choices, each shown with its flag and its own name. */
 const LANGUAGES = [
@@ -16,7 +17,7 @@ const LANGUAGES = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, PopoverModule, SelectModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, PopoverModule, SelectModule, NotificationBellComponent],
   templateUrl: './app.component.html',
 })
 export class AppComponent {

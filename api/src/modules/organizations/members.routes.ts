@@ -6,7 +6,7 @@ import { bindOrg, withOrg, withUser, type Tx } from '../../shared/db.ts';
 import { DomainError } from '../../shared/errors.ts';
 import { profilesOf, userIdByEmail } from '../accounts/contracts.ts';
 import { publish } from '../../shared/events/event-bus.ts';
-import { MEMBER_INACTIVATED, type MemberInactivatedV1 } from './contracts.ts';
+import { INVITATION_CREATED, MEMBER_INACTIVATED, MEMBER_ROLES_CHANGED, type InvitationCreatedV1, type MemberInactivatedV1, type MemberRolesChangedV1 } from './contracts.ts';
 import { normaliseEmail } from './domain/email.ts';
 import { canBeInactive } from './domain/org-chart.ts';
 import { lockOrgTree, teamNodes } from './org-tree.ts';
@@ -62,6 +62,11 @@ async function changeMember(tx: Tx, organizationId: string, actorId: string, use
       ...placement,
     },
   });
+  if (after.isAdmin !== before.isAdmin || after.isExecutive !== before.isExecutive) {
+    // REQ-008 BR-6: tell the member their roles changed
+    const payload: MemberRolesChangedV1 = { organizationId, userId, roles: { admin: after.isAdmin, executive: after.isExecutive }, actorUserId: actorId, at: new Date().toISOString() };
+    await publish(tx, { organizationId, type: MEMBER_ROLES_CHANGED, aggregateId: userId, payload });
+  }
   if (statusChanged && after.status === 'INACTIVE') {
     // REQ-004 BR-13: projects removes the member from every project position.
     const payload: MemberInactivatedV1 = { organizationId, userId, actorUserId: actorId, at: new Date().toISOString() };
@@ -208,7 +213,7 @@ export const memberRoutes: ServerRoute[] = [
             await tx.invitation.updateMany({ where: { organizationId: claims.orgId, email, status: 'PENDING' }, data: { status: 'REPLACED', answeredAt: now } });
           }
           const org = await tx.organization.findUniqueOrThrow({ where: { id: claims.orgId } });
-          return tx.invitation.create({
+          const created = await tx.invitation.create({
             data: {
               organizationId: claims.orgId,
               organizationName: org.name,
@@ -221,6 +226,17 @@ export const memberRoutes: ServerRoute[] = [
               expiresAt: invitationExpiry(now),
             },
           });
+          // REQ-008 BR-6: tell the invited account, if the email has one
+          const payload: InvitationCreatedV1 = {
+            organizationId: claims.orgId,
+            organizationName: org.name,
+            invitationId: created.id,
+            invitedUserId: existingUserId,
+            actorUserId: claims.sub,
+            at: now.toISOString(),
+          };
+          await publish(tx, { organizationId: claims.orgId, type: INVITATION_CREATED, aggregateId: created.id, payload });
+          return created;
         });
 
       try {

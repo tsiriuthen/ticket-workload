@@ -17,6 +17,29 @@ export interface OrganizationCreatedV1 {
 /** REQ-004 BR-13: a member was made inactive; projects removes them from every position. */
 export const MEMBER_INACTIVATED = 'organization.member-inactivated.v1';
 
+/** REQ-008 BR-6: a member's roles changed. */
+export const MEMBER_ROLES_CHANGED = 'organization.member-roles-changed.v1';
+
+export interface MemberRolesChangedV1 {
+  organizationId: string;
+  userId: string;
+  roles: { admin: boolean; executive: boolean };
+  actorUserId: string;
+  at: string;
+}
+
+/** REQ-008 BR-6: an organisation invited an email; `invitedUserId` is set when that email has an account. */
+export const INVITATION_CREATED = 'organization.invitation-created.v1';
+
+export interface InvitationCreatedV1 {
+  organizationId: string;
+  organizationName: string;
+  invitationId: string;
+  invitedUserId: string | null;
+  actorUserId: string;
+  at: string;
+}
+
 export interface MemberInactivatedV1 {
   organizationId: string;
   userId: string;
@@ -157,4 +180,10 @@ export async function visibleMembers(tx: Tx, organizationId: string, viewerId: s
   if (!headed) return new Set([viewerId]);
   const subtree = teamSubtree(headed.id, teams);
   return new Set([viewerId, ...members.filter((m) => m.teamId && subtree.has(m.teamId)).map((m) => m.userId)]);
+}
+
+/** Active executives, who decide for heads of top-level teams (REQ-005 BR-12), for REQ-008 notifications. */
+export async function activeExecutives(tx: Tx, organizationId: string): Promise<string[]> {
+  const rows = await tx.membership.findMany({ where: { organizationId, status: 'ACTIVE', isExecutive: true }, select: { userId: true } });
+  return rows.map((r) => r.userId);
 }

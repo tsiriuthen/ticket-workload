@@ -1,0 +1,36 @@
+<button type="button" class="bell-button" data-testid="bell" [attr.aria-label]="i18n.t('notify.bell')" (click)="panel.toggle($event)">
+  <i class="pi pi-bell" aria-hidden="true"></i>
+  @if (bell.unread() > 0) { <span class="bell-badge" data-testid="bell-count">{{ badge() }}</span> }
+</button>
+<p-popover #panel styleClass="bell-popover" appendTo="body">
+  <div class="bell-panel" data-testid="bell-panel">
+    <div class="bell-head">
+      <strong>{{ i18n.t('notify.bell') }}</strong>
+      <button type="button" class="link-button" data-testid="bell-read-all" [disabled]="bell.unread() === 0" (click)="bell.readAll()">{{ i18n.t('notify.readAll') }}</button>
+    </div>
+    @if (bell.items().length === 0) {
+      <p class="bell-empty" data-testid="bell-empty">{{ i18n.t('notify.empty') }}</p>
+    } @else {
+      <ul class="bell-list">
+        @for (n of bell.items(); track n.id) {
+          <li class="bell-item" [class.unread]="!n.readAt" [attr.data-testid]="'notification-' + n.type">
+            <button type="button" class="bell-open" (click)="open(n, panel)">
+              <i [class]="'pi ' + icon(n)" aria-hidden="true"></i>
+              <span class="bell-body">
+                <span class="bell-text">{{ text(n) }}</span>
+                <span class="bell-when">{{ n.createdAt | date: 'd MMM, HH:mm' }}</span>
+              </span>
+              @if (!n.readAt) { <span class="bell-dot" [attr.aria-label]="i18n.t('notify.unread')"></span> }
+            </button>
+            <button type="button" class="bell-delete" [attr.aria-label]="i18n.t('notify.delete')" [attr.title]="i18n.t('notify.delete')" data-testid="bell-delete" (click)="remove(n, $event)">
+              <i class="pi pi-trash" aria-hidden="true"></i>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (bell.hasMore()) {
+        <button type="button" class="link-button bell-more" data-testid="bell-more" (click)="bell.loadMore()">{{ i18n.t('notify.more') }}</button>
+      }
+    }
+  </div>
+</p-popover>

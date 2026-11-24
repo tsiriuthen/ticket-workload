@@ -1,0 +1,94 @@
+/* REQ-008: the bell in the top bar and its panel, and the Remind row on Ticket cards. */
+
+.bell-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.bell-button:hover { background: var(--color-bg-subtle); border-color: var(--color-border); }
+.bell-button .pi-bell { font-size: 1.1rem; }
+
+.bell-badge {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.25rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--color-feedback-danger-text);
+  color: var(--color-bg-surface);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+.bell-popover { width: min(24rem, calc(100vw - 2rem)); }
+.bell-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+.bell-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.bell-empty { margin: 0.75rem 0; color: var(--color-text-secondary); text-align: center; }
+
+.bell-list { list-style: none; margin: 0; padding: 0; max-height: min(28rem, 70vh); overflow-y: auto; }
+.bell-item { display: flex; align-items: flex-start; gap: 0.25rem; border-radius: 0.5rem; }
+.bell-item + .bell-item { margin-top: 0.125rem; }
+.bell-item.unread { background: var(--color-bg-subtle); }
+
+.bell-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0.5rem;
+}
+.bell-open:hover { background: var(--color-bg-subtle); }
+.bell-open > .pi { margin-top: 0.15rem; color: var(--color-text-secondary); }
+.bell-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.bell-text { overflow-wrap: anywhere; line-height: 1.35; }
+.bell-item.unread .bell-text { font-weight: 600; }
+.bell-when { font-size: 0.75rem; color: var(--color-text-secondary); }
+.bell-dot { flex: none; width: 0.5rem; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: var(--color-action-primary); }
+
+.bell-delete {
+  flex: none;
+  margin-top: 0.35rem;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.bell-delete:hover { background: var(--color-bg-subtle); color: var(--color-feedback-danger-text); }
+
+.bell-panel .link-button,
+.bell-more {
+  border: 0;
+  background: transparent;
+  color: var(--color-action-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+.bell-panel .link-button:disabled { color: var(--color-text-secondary); cursor: default; }
+.bell-more { align-self: center; }
+
+.remind-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.remind-again { font-size: 0.8125rem; }

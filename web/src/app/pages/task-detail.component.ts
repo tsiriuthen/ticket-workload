@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, type OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -69,7 +69,7 @@ interface ChartMember {
   imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, OverloadWarningComponent],
   templateUrl: './task-detail.component.html',
 })
-export class TaskDetailComponent implements OnInit {
+export class TaskDetailComponent {
   /** Route parameter (withComponentInputBinding). */
   readonly id = input.required<string>();
   protected readonly i18n = inject(I18nService);
@@ -125,8 +125,15 @@ export class TaskDetailComponent implements OnInit {
     return PRIORITY_SEVERITY[s as keyof typeof PRIORITY_SEVERITY];
   }
 
-  async ngOnInit(): Promise<void> {
-    await this.reload();
+  constructor() {
+    // REQ-008: a notification can open another Task while this page is shown; the router keeps the component
+    effect(() => {
+      this.id();
+      untracked(() => {
+        this.notFound.set(false);
+        void this.reload();
+      });
+    });
   }
 
   private async reload(): Promise<void> {
@@ -171,6 +178,11 @@ export class TaskDetailComponent implements OnInit {
       this.errorCode.set(e.code === 'VALIDATION_FAILED' ? null : e.code);
     }
     await this.reload();
+  }
+
+  /** REQ-008 BR-7, BR-8: remind the assignee or the head; the button turns off for 24 hours. */
+  protected async remind(ticket: TicketDetail): Promise<void> {
+    await this.act(() => firstValueFrom(this.http.post(`/api/tickets/${ticket.id}/remind`, {})));
   }
 
   protected async press(action: TicketAction, ticket: TicketDetail): Promise<void> {

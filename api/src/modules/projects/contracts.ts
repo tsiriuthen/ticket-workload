@@ -15,6 +15,25 @@ export interface ProjectStatusChangedV1 {
   at: string; // ISO 8601, UTC
 }
 
+/** REQ-008 BR-6: people were set as or removed from a project position. */
+export const PROJECT_POSITIONS_CHANGED = 'project.positions-changed.v1';
+
+export interface PositionChange {
+  userId: string;
+  position: 'OWNER' | 'MANAGER' | 'SENIOR';
+  change: 'ADDED' | 'REMOVED';
+}
+
+export interface ProjectPositionsChangedV1 {
+  organizationId: string;
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  changes: PositionChange[];
+  actorUserId: string;
+  at: string;
+}
+
 export interface ProjectForTasks {
   exists: boolean;
   name: string;

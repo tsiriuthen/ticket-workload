@@ -90,6 +90,8 @@ export interface TicketDetail {
   /** REQ-007 BR-4 */
   overEstimate: boolean;
   actions: TicketAction[];
+  /** REQ-008 BR-7, BR-8: for the Requester while waiting for estimate or head approval; `againAt` while 24 hours have not passed */
+  remind: { target: 'ASSIGNEE' | 'HEAD'; againAt: string | null } | null;
 }
 
 export interface TaskHistoryEntry {

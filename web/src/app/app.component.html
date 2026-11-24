@@ -63,6 +63,7 @@
       <span class="lang-option"><span [class]="'flag flag-' + o.flag" aria-hidden="true"></span>{{ o.label }}</span>
     </ng-template>
   </p-select>
+  @if (session.organization()?.status === 'ACTIVE') { <app-notification-bell /> }
   @if (session.isLoggedIn()) {
     <button type="button" class="profile-button" data-testid="profile-menu" [attr.aria-label]="session.session()?.name" (click)="profile.toggle($event)">
       <span class="avatar">{{ initialsOf(session.session()?.name ?? '') }}</span>

@@ -386,6 +386,8 @@ model Ticket {
   /// while WAITING_TRANSFER: who is asked and the step to go back to (BR-12)
   transferToUserId   String?
   transferFromStatus TicketStatus?
+  /// REQ-008 BR-7: a Ticket is reminded again only 24 hours after this
+  lastRemindedAt     DateTime?     @db.Timestamptz(3)
   createdAt          DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
   task               Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -418,4 +420,52 @@ model TaskHistory {
   task           Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId, at])
+}
+
+// ---------------------------------------------------------------------------
+// REQ-008 web notifications (module notifications). RLS: the owner reads their own, in the chosen organisation,
+// plus invitations (organizationId null); handlers insert as the system (migration policies).
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  TICKET_STEP
+  TASK_ALL_DONE
+  TICKET_CANCELLED
+  REMINDER
+  DUE_TODAY
+  DUE_SOON
+  ROLES_CHANGED
+  POSITION_CHANGED
+  INVITED
+}
+
+model Notification {
+  id             String           @id @default(uuid())
+  /// null only for invitations, which follow the account into every organisation (REQ-008 BR-2)
+  organizationId String?
+  userId         String
+  type           NotificationType
+  data           Json             @default("{}")
+  actorUserId    String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  readAt         DateTime?        @db.Timestamptz(3)
+
+  @@index([userId, organizationId, createdAt])
+  @@index([createdAt])
+}
+
+enum DueReminderKind {
+  DUE_TODAY
+  DUE_SOON
+}
+
+/// REQ-008 BR-6a: each due-date reminder is sent once per Task and due time (module tasks).
+model TaskDueReminder {
+  taskId         String
+  organizationId String
+  kind           DueReminderKind
+  dueAt          DateTime        @db.Timestamptz(3)
+  sentAt         DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@id([taskId, kind, dueAt])
 }

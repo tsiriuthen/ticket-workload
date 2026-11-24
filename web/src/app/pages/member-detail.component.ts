@@ -48,7 +48,8 @@ export class MemberDetailComponent implements OnInit {
   protected readonly notFound = signal(false);
   private readonly errorCode = signal<string | null>(null);
   protected readonly error = computed(() => (this.errorCode() ? this.i18n.code('error', this.errorCode()!) : ''));
-  protected readonly saved = signal(false);
+  /** Notice after a save, as the members dialog showed it (REQ-002 BR-7: new roles apply at the next choice). */
+  protected readonly saved = signal<'members.roleChanged' | 'chart.saved' | null>(null);
   protected readonly saving = signal(false);
   protected readonly hours = hours;
   protected draftAdmin = false;
@@ -87,7 +88,7 @@ export class MemberDetailComponent implements OnInit {
   protected async save(): Promise<void> {
     const m = this.member()!;
     this.errorCode.set(null);
-    this.saved.set(false);
+    this.saved.set(null);
     this.saving.set(true);
     const roles: { admin?: boolean; executive?: boolean } = {};
     if (this.draftAdmin !== m.roles.admin) roles.admin = this.draftAdmin;
@@ -96,7 +97,7 @@ export class MemberDetailComponent implements OnInit {
     try {
       if (Object.keys(roles).length) await firstValueFrom(this.http.patch(`/api/members/${m.userId}/roles`, roles));
       if (hoursPerDay !== m.hoursPerDay) await firstValueFrom(this.http.put(`/api/members/${m.userId}/hours`, { hoursPerDay }));
-      this.saved.set(true);
+      this.saved.set(Object.keys(roles).length ? 'members.roleChanged' : 'chart.saved');
     } catch (err) {
       this.errorCode.set(apiError(err).code);
     } finally {
@@ -107,10 +108,10 @@ export class MemberDetailComponent implements OnInit {
 
   protected async setStatus(action: 'inactivate' | 'activate'): Promise<void> {
     this.errorCode.set(null);
-    this.saved.set(false);
+    this.saved.set(null);
     try {
       await firstValueFrom(this.http.post(`/api/members/${this.userId()}/${action}`, {}));
-      this.saved.set(true);
+      this.saved.set('chart.saved');
     } catch (err) {
       this.errorCode.set(apiError(err).code);
     }

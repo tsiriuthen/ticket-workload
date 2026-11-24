@@ -111,13 +111,19 @@ export async function pick(page: Page, select: Locator, label: string): Promise<
   await page.getByRole('option', { name: new RegExp(`^\\s*${escaped}$`) }).click();
 }
 
-/** Members page: open the edit dialog of one member (admins and executives). */
+/** Members page: open the member page of one member, where admins and executives edit (REQ-007 design T3). */
 export async function openEdit(page: Page, email: string): Promise<void> {
   await page.getByTestId(`edit-${email}`).click();
   await expect(page.getByTestId('member-dialog')).toBeVisible();
 }
 
-/** Members page: save the edit dialog. */
+/** Member page: go back to the members list. */
+export async function backToMembers(page: Page): Promise<void> {
+  await page.getByTestId('member-back').click();
+  await expect(page.getByTestId('members-table')).toBeVisible();
+}
+
+/** Member page: save the edits. */
 export async function saveEdit(page: Page): Promise<void> {
   await page.getByTestId('edit-save').click();
 }

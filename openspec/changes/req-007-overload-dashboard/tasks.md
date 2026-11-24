@@ -10,7 +10,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
   - Task titles only for Tasks the viewer can open (S1)
 - [x] 1.4 Task details: an `overEstimate` flag on each Ticket
 - [x] 1.5 Database tests: REQ-007 AC-1 to AC-13 that the API can show (AC-9 through `/workload/people`), and isolation
-- [ ] 1.6 Architecture test passes; CI green on `develop` (G3)
+- [x] 1.6 Architecture test passes; CI green on `develop`, run 45365877459, merged without a pull request at the user request (G3)
 
 ## 2. web/
 - [x] 2.1 Dashboard page and sidebar item
@@ -20,7 +20,7 @@ Do not start before `proposal.md` has `Approved-by:` filled in (G2).
 - [x] 2.5 Thai and English text; `src/styles/workload.css`; templates in `.html` files
 
 ## 3. e2e (written per AC, run at final verification: CLAUDE.md G4)
-- [ ] 3.1 Test plan `e2e/specs/req-007-overload-dashboard.md` mapping AC-1 to AC-13
-- [ ] 3.2 `e2e/tests/req-007-overload-dashboard.spec.ts`, one test per AC tagged `@REQ-007 @AC-n`
-- [ ] 3.3 Update the REQ-002 and REQ-003 tests that used the member edit dialog
-- [ ] 3.4 Add the REQ-007 section to `docs/traceability.md`
+- [x] 3.1 Test plan `e2e/specs/req-007-overload-dashboard.md` mapping AC-1 to AC-13
+- [x] 3.2 `e2e/tests/req-007-overload-dashboard.spec.ts`, one test per AC tagged `@REQ-007 @AC-n`
+- [x] 3.3 Update the REQ-002 and REQ-003 tests that used the member edit dialog
+- [x] 3.4 Add the REQ-007 section to `docs/traceability.md`

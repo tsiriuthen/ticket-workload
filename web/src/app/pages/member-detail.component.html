@@ -10,7 +10,7 @@
   </div>
 
   @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
-  @if (saved()) { <p class="notice" data-testid="member-saved">{{ i18n.t('chart.saved') }}</p> }
+  @if (saved(); as key) { <p class="notice" data-testid="members-notice">{{ i18n.t(key) }}</p> }
 
   <div class="project-layout">
     <section class="card">

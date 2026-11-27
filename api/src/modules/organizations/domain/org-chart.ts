@@ -82,3 +82,19 @@ export function canMoveMember(userId: string, toTeamId: string | null, teams: Te
 export function validHours(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= MIN_HOURS_PER_DAY && value <= MAX_HOURS_PER_DAY;
 }
+
+/** REQ-007 BR-9: a team and every team under it, at any depth. */
+export function teamSubtree(teamId: string, teams: readonly Pick<TeamNode, 'id' | 'parentId'>[]): Set<string> {
+  const out = new Set<string>([teamId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const t of teams) {
+      if (t.parentId && out.has(t.parentId) && !out.has(t.id)) {
+        out.add(t.id);
+        grew = true;
+      }
+    }
+  }
+  return out;
+}

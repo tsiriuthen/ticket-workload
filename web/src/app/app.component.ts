@@ -1,49 +1,38 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { PopoverModule } from 'primeng/popover';
+import { SelectModule } from 'primeng/select';
+import { initials } from './core/initials';
 import { I18nService } from './core/i18n.service';
 import { SessionService } from './core/session.service';
+import { NotificationBellComponent } from './pages/notification-bell.component';
+
+/** Language choices, each shown with its flag and its own name. */
+const LANGUAGES = [
+  { value: 'th' as const, label: 'ไทย', flag: 'th' },
+  { value: 'en' as const, label: 'English', flag: 'gb' },
+];
+
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
-  template: `
-    <header class="topbar">
-      <a class="brand" routerLink="/">{{ i18n.t('app.name') }}</a>
-      @if (session.organization()?.status === 'ACTIVE') {
-        <nav>
-          <a routerLink="/status" routerLinkActive="active" data-testid="nav-status">{{ i18n.t('nav.status') }}</a>
-          <a routerLink="/members" routerLinkActive="active" data-testid="nav-members">{{ i18n.t('nav.members') }}</a>
-          <a routerLink="/org-chart" routerLinkActive="active" data-testid="nav-chart">{{ i18n.t('nav.chart') }}</a>
-        </nav>
-      }
-      <div class="spacer"></div>
-      @if (session.organization(); as org) {
-        <label class="tenant">
-          <span>{{ i18n.t('nav.organization') }}</span>
-          <select data-testid="org-switcher" [value]="org.organizationId" (change)="switchTo($any($event.target).value)">
-            @for (m of session.memberships(); track m.organizationId) {
-              <option [value]="m.organizationId" [selected]="m.organizationId === org.organizationId">{{ m.organizationName }}</option>
-            }
-          </select>
-        </label>
-      }
-      <span class="lang" role="group" aria-label="Language">
-        <button type="button" class="link" data-testid="lang-th" [attr.aria-pressed]="i18n.lang() === 'th'" (click)="i18n.setLang('th')">{{ i18n.t('lang.th') }}</button>
-        <button type="button" class="link" data-testid="lang-en" [attr.aria-pressed]="i18n.lang() === 'en'" (click)="i18n.setLang('en')">{{ i18n.t('lang.en') }}</button>
-      </span>
-      @if (session.isLoggedIn()) {
-        <span class="muted">{{ session.session()?.email }}</span>
-        <button type="button" class="link" data-testid="logout" (click)="session.logOut()">{{ i18n.t('nav.logout') }}</button>
-      }
-    </header>
-    <main>
-      <router-outlet />
-    </main>
-  `,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, PopoverModule, SelectModule, NotificationBellComponent],
+  templateUrl: './app.component.html',
 })
 export class AppComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly session = inject(SessionService);
+  protected readonly languages = LANGUAGES;
+  protected initialsOf(name: string): string {
+    return initials(name);
+  }
+  /** Sidebar folded to icons only; remembered per browser. */
+  protected readonly collapsed = signal(true);
+
+  protected toggleSidebar(): void {
+    this.collapsed.update((c) => !c);
+  }
 
   constructor() {
     // Keep the organisation switcher filled whenever an organisation is chosen.

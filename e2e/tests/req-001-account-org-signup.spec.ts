@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts; LOGIN_FAILED is the client's own wording.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, PASSWORD, unique, uniqueEmail } from './helpers/api';
+import { api, logIn, pick, PASSWORD, unique, uniqueEmail } from './helpers/api';
 
 const LOGIN_FAILED = 'ไม่สำเร็จ อีเมลหรือรหัสผ่านไม่ถูกต้อง';
 
@@ -19,7 +19,7 @@ async function fillSignUp(page: Page, o: { name?: string; email?: string; passwo
 async function chooseOrg(page: Page, name: string) {
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${name}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
 }
 
 test.describe('REQ-001 account sign-up, login and organisation creation', { tag: '@REQ-001' }, () => {
@@ -120,6 +120,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await wrong();
     await logIn(page, account.email, PASSWORD);
     await expect(page).toHaveURL(/\/welcome$/);
+    await page.getByTestId('profile-menu').click();
     await page.getByTestId('logout').click();
 
     await wrong();
@@ -140,9 +141,9 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await chooseOrg(page, a.name);
     await expect(page.locator('h1')).toContainText(a.name);
 
-    await page.getByTestId('org-switcher').selectOption({ label: b.name });
+    await pick(page, page.getByTestId('org-switcher'), b.name);
     await expect(page.locator('h1')).toContainText(b.name);
-    await expect(page.getByTestId('org-switcher')).toHaveValue(b.id);
+    await expect(page.getByTestId('org-switcher')).toContainText(b.name);
   });
 
   test('user without an organisation sees create or wait-for-invite', { tag: '@AC-11' }, async ({ page }) => {
@@ -162,9 +163,12 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.getByTestId('create-org').click();
     const name = unique('Trial Co');
     await page.getByTestId('org-name').fill(name);
+    await page.getByTestId('org-code').fill('trc');
     await page.getByTestId('package-sample-medium').check();
     await page.getByTestId('org-submit').click();
 
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.locator('h1')).toContainText(name);
     await expect(page.getByTestId('trial-days-left')).toHaveText('90');
@@ -183,35 +187,44 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     // BR-19: no payment details at any step.
     await expect(page.locator('input[autocomplete^="cc-"], input[name*="card" i], input[name*="iban" i]')).toHaveCount(0);
     await page.getByTestId('org-name').fill(unique('Second Co'));
+    await page.getByTestId('org-code').fill('SEC');
     await page.getByTestId('package-sample-large').check();
     await page.getByTestId('org-submit').click();
 
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.getByTestId('no-trial')).toHaveText('องค์กรนี้ไม่มี Trial');
     await expect(page.getByTestId('current-package')).toHaveText('Sample Large');
   });
 
-  test('exact duplicate organisation name is rejected; case difference allowed; ends trimmed', { tag: '@AC-14' }, async ({ page }) => {
+  test('the same name and code pair is rejected; another code or case is allowed; ends trimmed', { tag: '@AC-14' }, async ({ page }) => {
     const account = await api.signUp('ac14');
     const name = unique('ABC Co');
-    await api.createOrg(account, name);
+    await api.createOrg(account, name, 'sample-small', 'ABC');
 
     await logIn(page, account.email);
     await expect(page).toHaveURL(/\/organizations\/choose$/); // wait until the session is stored before navigating
-    const create = async (orgName: string) => {
+    const create = async (orgName: string, code = 'ABC') => {
       await page.goto('/organizations/new');
       await page.getByTestId('org-name').fill(orgName);
+      await page.getByTestId('org-code').fill(code);
       await page.getByTestId('package-sample-small').check();
       await page.getByTestId('org-submit').click();
     };
 
     await create(name);
-    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรนี้ถูกใช้แล้ว');
+    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรกับรหัสคู่นี้ถูกใช้แล้ว');
 
-    await create(`  ${name} `); // SA decision S2: ends are trimmed, so this is the same name
-    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรนี้ถูกใช้แล้ว');
+    await create(`  ${name} `, 'abc'); // SA decision S2: ends are trimmed; the code is stored in capitals
+    await expect(page.getByTestId('form-error')).toHaveText('ชื่อองค์กรกับรหัสคู่นี้ถูกใช้แล้ว');
+
+    await create(name, 'ABCD'); // REQ-001 v5 BR-14: the same name with another code is allowed
+    await expect(page).toHaveURL(/\/todo$/);
 
     await create(name.toLowerCase());
+    await expect(page).toHaveURL(/\/todo$/);
+    await page.getByTestId('nav-status').click(); // REQ-005 design T7: Todo is the landing page
     await expect(page).toHaveURL(/\/status$/);
     await expect(page.locator('h1')).toContainText(name.toLowerCase());
   });
@@ -266,7 +279,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     const org = await api.createOrg(account, unique('Lang Co'));
 
     await page.goto('/signup');
-    await page.getByTestId('lang-en').click();
+    await pick(page, page.getByTestId('lang-select'), 'English');
     await expect(page.locator('h1')).toHaveText('Create an account');
     await expect(page.getByTestId('rule-minLength')).toContainText('At least 8 characters');
     await page.getByTestId('signup-submit').click();
@@ -285,8 +298,28 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await page.goto('/organizations/new');
     await expect(page.locator('h1')).toHaveText('Create an organisation');
 
-    await page.getByTestId('lang-th').click();
+    await pick(page, page.getByTestId('lang-select'), 'ไทย');
     await expect(page.locator('h1')).toHaveText('สร้างองค์กร');
     expect(org.name).toBeTruthy();
+  });
+
+  test('the organisation code is 3 to 5 English letters, stored in capitals', { tag: '@AC-19' }, async ({ page }) => {
+    const account = await api.signUp('ac19');
+    await logIn(page, account.email);
+    await page.getByTestId('create-org').click();
+    const name = unique('Code Co');
+    await page.getByTestId('org-name').fill(name);
+    await page.getByTestId('package-sample-small').check();
+    for (const bad of ['ab1', 'AB']) {
+      await page.getByTestId('org-code').fill(bad);
+      await page.getByTestId('org-submit').click();
+      await expect(page.getByTestId('error-code')).toHaveText('รหัสองค์กรต้องเป็นตัวอักษรภาษาอังกฤษ 3–5 ตัว');
+    }
+    // The field holds at most 5 characters (maxlength), so "ABCDEF" cannot be typed; the API refuses it too (db test).
+    await page.getByTestId('org-code').fill('abc');
+    await page.getByTestId('org-submit').click();
+    await expect(page).toHaveURL(/\/todo$/);
+    const res = await api.call('GET', '/me/organizations', undefined, account.token);
+    expect(res.status).toBe(200);
   });
 });

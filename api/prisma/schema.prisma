@@ -52,13 +52,17 @@ enum InvitationStatus {
 
 model Organization {
   id          String       @id
-  name        String       @unique // trimmed at both ends, otherwise exact (REQ-001 BR-14, S2)
+  name        String // trimmed at both ends, otherwise exact (REQ-001 BR-14, S2)
+  /// REQ-001 v5 BR-21: 3 to 5 letters A-Z, stored in capitals; the pair (name, code) is unique (BR-14)
+  code        String
   description String?
   createdBy   String
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   memberships Membership[]
   invitations Invitation[]
   teams       Team[]
+
+  @@unique([name, code])
 }
 
 /// REQ-003: teams in any number of levels; every team has exactly one head, and a person heads at most one team.
@@ -122,6 +126,89 @@ model Invitation {
   @@index([organizationId, status])
 }
 
+// ─────────────────────────── module: projects (REQ-004) ───────────────────────────
+// Organisation-wide projects, their positions, history and generated-code counters.
+// organizationId is a plain column (no relation into the organizations module); RLS isolates every row.
+
+enum ProjectStatus {
+  IN_DEVELOPMENT
+  ACTIVE
+  ON_HOLD
+  CLOSED
+}
+
+enum ProjectPositionKind {
+  MANAGER
+  SENIOR
+}
+
+enum ProjectHistoryAction {
+  CREATED
+  UPDATED
+  STATUS_CHANGED
+  OWNER_SET
+  POSITIONS_CHANGED
+  ARCHIVED
+  RESTORED
+  LEFT_BY_INACTIVE
+}
+
+model Project {
+  id             String            @id @default(uuid())
+  organizationId String
+  code           String
+  name           String
+  description    String?
+  startDate      DateTime          @db.Date
+  status         ProjectStatus     @default(IN_DEVELOPMENT)
+  /// null only after the owner was made inactive (REQ-004 BR-13); required when creating
+  ownerUserId    String?
+  archivedAt     DateTime?         @db.Timestamptz(3)
+  createdBy      String
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  positions      ProjectPosition[]
+  history        ProjectHistory[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, code])
+  @@index([organizationId, archivedAt])
+}
+
+model ProjectPosition {
+  projectId      String
+  organizationId String
+  userId         String
+  position       ProjectPositionKind
+  project        Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId, position])
+  @@index([organizationId, userId])
+}
+
+model ProjectHistory {
+  id             String               @id @default(uuid())
+  projectId      String
+  organizationId String
+  at             DateTime             @default(now()) @db.Timestamptz(3)
+  actorUserId    String?
+  action         ProjectHistoryAction
+  details        Json                 @default("{}")
+  project        Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, at])
+}
+
+/// Next number for generated codes per organisation code and start-date year (REQ-004 BR-7)
+model ProjectCodeCounter {
+  organizationId String
+  orgCode        String
+  year           Int
+  next           Int    @default(1)
+
+  @@id([organizationId, orgCode, year])
+}
+
 // ─────────────────────────── module: subscriptions ───────────────────────────
 // Row-level security on Subscription. Package and TrialClaim are not organisation data.
 
@@ -172,4 +259,213 @@ model ProcessedEvent {
   processedAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([eventId, consumer])
+}
+
+// ---------------------------------------------------------------------------
+// REQ-005 Tasks and Tickets (module tasks). Every table carries organizationId and is under FORCE RLS.
+// ---------------------------------------------------------------------------
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+/// REQ-005 BR-21 (v5) and REQ-006 BR-23.
+enum TicketStatus {
+  WAITING_ESTIMATE
+  REJECTED
+  WAITING_REQUESTER
+  HOLD
+  WAITING_HEAD
+  SENT_BACK
+  IN_PROGRESS
+  CANCELLED
+  WAITING_START
+  SUBMITTED
+  RECHECK
+  DONE
+  WAITING_TRANSFER
+}
+
+enum TaskParticipantRole {
+  REQUESTER
+  ASSIGNEE
+  FORMER_ASSIGNEE
+  HEAD
+  /// asked to take a Ticket while the transfer waits (REQ-006 BR-15)
+  TRANSFER_TARGET
+}
+
+enum TaskHistoryAction {
+  CREATED
+  EDITED
+  ESTIMATED
+  REJECTED
+  TIME_APPROVED
+  TIME_DECLINED
+  HEAD_APPROVED
+  HEAD_SKIPPED
+  HEAD_DECLINED
+  RESENT
+  REASSIGNED
+  CANCELLED
+  CANCELLED_BY_PROJECT_CLOSE
+  STARTED
+  SUBMITTED
+  ACCEPTED
+  RETURNED
+  RESTARTED
+  TRANSFER_REQUESTED
+  TRANSFER_ACCEPTED
+  TRANSFER_DECLINED
+  TRANSFER_CANCELLED
+  TICKETS_ADDED
+  MARKED_DONE
+}
+
+model Task {
+  id              String            @id @default(uuid())
+  organizationId  String
+  projectId       String
+  requesterUserId String
+  /// current revision; its fields are copied here for lists (REQ-005 BR-8a)
+  revision        Int               @default(1)
+  title           String
+  details         String
+  priority        TaskPriority      @default(NORMAL)
+  dueAt           DateTime?         @db.Timestamptz(3)
+  /// Mark as Done by the Requester (REQ-006 BR-20)
+  markedDoneAt    DateTime?         @db.Timestamptz(3)
+  markedDoneBy    String?
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  revisions       TaskRevision[]
+  tickets         Ticket[]
+  participants    TaskParticipant[]
+  history         TaskHistory[]
+
+  @@index([organizationId, projectId])
+}
+
+model TaskRevision {
+  taskId         String
+  organizationId String
+  revision       Int
+  title          String
+  details        String
+  priority       TaskPriority
+  dueAt          DateTime?    @db.Timestamptz(3)
+  createdBy      String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  task           Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, revision])
+}
+
+model Ticket {
+  id                 String        @id @default(uuid())
+  organizationId     String
+  taskId             String
+  assigneeUserId     String
+  status             TicketStatus  @default(WAITING_ESTIMATE)
+  /// total minutes, > 0 (REQ-005 BR-9, design T4)
+  estimateMinutes    Int?
+  estimatedRevision  Int?
+  /// true once any estimate was given; editing the Task is then closed (BR-8)
+  everEstimated      Boolean       @default(false)
+  /// rejection reason, or the head's optional reason when sending back
+  reason             String?
+  /// latest start (REQ-006 BR-3) and Actual Finish (BR-6)
+  startedAt          DateTime?     @db.Timestamptz(3)
+  doneAt             DateTime?     @db.Timestamptz(3)
+  /// latest solution (BR-4) and Recheck note (BR-7); every one is also in the history
+  solution           String?
+  note               String?
+  /// while WAITING_TRANSFER: who is asked and the step to go back to (BR-12)
+  transferToUserId   String?
+  transferFromStatus TicketStatus?
+  /// REQ-008 BR-7: a Ticket is reminded again only 24 hours after this
+  lastRemindedAt     DateTime?     @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+  task               Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, assigneeUserId, status])
+  @@index([organizationId, status])
+  @@index([taskId])
+}
+
+model TaskParticipant {
+  taskId         String
+  organizationId String
+  userId         String
+  role           TaskParticipantRole
+  task           Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId, role])
+  @@index([organizationId, userId])
+}
+
+model TaskHistory {
+  id             String            @id @default(uuid())
+  taskId         String
+  ticketId       String?
+  organizationId String
+  at             DateTime          @default(now()) @db.Timestamptz(3)
+  actorUserId    String?
+  action         TaskHistoryAction
+  details        Json              @default("{}")
+  task           Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, at])
+}
+
+// ---------------------------------------------------------------------------
+// REQ-008 web notifications (module notifications). RLS: the owner reads their own, in the chosen organisation,
+// plus invitations (organizationId null); handlers insert as the system (migration policies).
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  TICKET_STEP
+  TASK_ALL_DONE
+  TICKET_CANCELLED
+  REMINDER
+  DUE_TODAY
+  DUE_SOON
+  ROLES_CHANGED
+  POSITION_CHANGED
+  INVITED
+}
+
+model Notification {
+  id             String           @id @default(uuid())
+  /// null only for invitations, which follow the account into every organisation (REQ-008 BR-2)
+  organizationId String?
+  userId         String
+  type           NotificationType
+  data           Json             @default("{}")
+  actorUserId    String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  readAt         DateTime?        @db.Timestamptz(3)
+
+  @@index([userId, organizationId, createdAt])
+  @@index([createdAt])
+}
+
+enum DueReminderKind {
+  DUE_TODAY
+  DUE_SOON
+}
+
+/// REQ-008 BR-6a: each due-date reminder is sent once per Task and due time (module tasks).
+model TaskDueReminder {
+  taskId         String
+  organizationId String
+  kind           DueReminderKind
+  dueAt          DateTime        @db.Timestamptz(3)
+  sentAt         DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@id([taskId, kind, dueAt])
 }

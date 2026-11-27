@@ -1,0 +1,35 @@
+<section class="card narrow">
+  <h1>{{ i18n.t('status.title') }} · {{ session.organization()?.organizationName }}</h1>
+  @if (sub(); as s) {
+    @if (s.trialEndsAt) {
+      <p>{{ i18n.t('status.trialLeft') }}</p>
+      <p><span class="big-number" data-testid="trial-days-left">{{ daysLeft() }}</span> {{ i18n.t('status.days') }}</p>
+      <p>{{ i18n.t('status.trialEnds') }}: <span data-testid="trial-ends">{{ date(s.trialEndsAt) }}</span></p>
+      <p>{{ i18n.t('status.nextPackage') }}: <strong data-testid="next-package">{{ s.packageName }}</strong>
+        @if (s.packageIsSample) { <span class="badge">{{ i18n.t('package.sample') }}</span> }
+      </p>
+    } @else {
+      <p data-testid="no-trial">{{ i18n.t('status.noTrial') }}</p>
+      <p>{{ i18n.t('status.currentPackage') }}: <strong data-testid="current-package">{{ s.packageName }}</strong>
+        @if (s.packageIsSample) { <span class="badge">{{ i18n.t('package.sample') }}</span> }
+      </p>
+      <p>{{ i18n.t('status.effectiveFrom') }}: {{ date(s.packageEffectiveAt) }}</p>
+    }
+
+    @if (s.inTrial && session.organization()?.roles?.admin) {
+      <form class="packages" (ngSubmit)="change()">
+        <label>{{ i18n.t('status.change') }}
+          <select data-testid="change-package" name="packageCode" [(ngModel)]="chosen">
+            @for (p of packages(); track p.code) {
+              <option [value]="p.code">{{ p.name }}{{ p.isSample ? ' (' + i18n.t('package.sample') + ')' : '' }}</option>
+            }
+          </select>
+        </label>
+        <button pButton type="submit" data-testid="change-package-submit" [disabled]="chosen === s.packageCode">{{ i18n.t('status.changeConfirm') }}</button>
+      </form>
+    }
+    @if (notice()) { <p class="muted" data-testid="change-notice">{{ notice() }}</p> }
+    @if (error()) { <p class="error">{{ error() }}</p> }
+    <p class="muted">{{ i18n.t('status.timeZone') }}: {{ timeZone }}</p>
+  }
+</section>

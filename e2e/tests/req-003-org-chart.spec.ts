@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { api, logIn, pick, unique, uniqueEmail, type Account, type Member, type Organization } from './helpers/api';
+import { api, backToMembers, logIn, openEdit, pick, saveEdit, unique, uniqueEmail, type Account, type Member, type Organization } from './helpers/api';
 
 const NOT_EMPTY = 'ลบไม่ได้ ยังมีสมาชิกหรือทีมย่อยอยู่ ย้ายออกก่อน';
 const ALREADY_HEAD = 'คนนี้เป็นหัวหน้าทีมอื่นอยู่แล้ว';
@@ -50,7 +50,7 @@ async function open(page: Page, email: string, orgName: string, nav: 'nav-chart'
   await logIn(page, email);
   await expect(page).toHaveURL(/\/organizations\/choose$/);
   await page.getByTestId(`choose-${orgName}`).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(/\/todo$/);
   await page.getByTestId(nav).click();
   await expect(page).toHaveURL(nav === 'nav-chart' ? /\/org-chart$/ : /\/members$/);
 }
@@ -185,8 +185,10 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     const t = await salesTree('r3ac8');
     const sompong = await api.addMember(t.org, 'r3ac8-sompong');
     await open(page, t.admin.email, t.org.name, 'nav-members');
+    await openEdit(page, t.somying.email);
     await page.getByTestId(`inactivate-${t.somying.email}`).click();
     await expect(page.getByTestId('members-error')).toHaveText(HEAD_FIRST);
+    await backToMembers(page); // REQ-007: editing is on the member page
     await expect(page.getByTestId(`status-${t.somying.email}`)).toHaveText('Active');
 
     await page.getByTestId('nav-chart').click();
@@ -259,7 +261,10 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     await placeMember(t.org.token, somsri.id, t.north);
 
     await open(page, t.admin.email, t.org.name, 'nav-members');
+    await openEdit(page, somsri.email);
     await page.getByTestId(`inactivate-${somsri.email}`).click();
+    await expect(page.getByTestId('member-status')).toHaveText('Inactive');
+    await backToMembers(page);
     await expect(page.getByTestId(`status-${somsri.email}`)).toHaveText('Inactive');
     await expect(page.getByTestId(`team-${somsri.email}`)).toHaveText('');
     await page.getByTestId('nav-chart').click();
@@ -268,7 +273,10 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
 
     const execPage = await page.context().browser()!.newPage();
     await open(execPage, exec.email, t.org.name, 'nav-members');
+    await openEdit(execPage, somsri.email);
     await execPage.getByTestId(`activate-${somsri.email}`).click();
+    await expect(execPage.getByTestId('member-status')).toHaveText('Active');
+    await backToMembers(execPage);
     await expect(execPage.getByTestId(`status-${somsri.email}`)).toHaveText('Active');
     await execPage.getByTestId('nav-chart').click();
     await expect(noTeam(execPage).getByTestId(`chart-member-${somsri.email}`)).toBeVisible();
@@ -280,27 +288,32 @@ test.describe('REQ-003 OrgChart, team heads and working hours per day', { tag: '
     const { admin, org } = await newOrg('r3ac13');
     const somsri = await api.addMember(org, 'r3ac13-somsri');
     await open(page, admin.email, org.name, 'nav-members');
+    await expect(page.getByTestId(`hours-text-${somsri.email}`)).toHaveText('8');
+
+    await openEdit(page, somsri.email);
     const hours = page.getByTestId(`hours-${somsri.email}`);
     await expect(hours).toHaveValue('8');
-
     await hours.fill('6');
-    await page.getByTestId(`save-hours-${somsri.email}`).click();
+    await saveEdit(page);
     await expect(page.getByTestId('members-notice')).toBeVisible();
-    await expect(hours).toHaveValue('6');
+    await backToMembers(page);
+    await expect(page.getByTestId(`hours-text-${somsri.email}`)).toHaveText('6');
 
+    await openEdit(page, somsri.email);
     for (const bad of ['7.5', '0', '25']) {
       await hours.fill(bad);
-      await page.getByTestId(`save-hours-${somsri.email}`).click();
+      await saveEdit(page);
       await expect(page.getByTestId('members-error')).toHaveText(BAD_HOURS);
       await expect(hours).toHaveValue('6');
     }
+    await backToMembers(page);
 
     const byEmployee = await api.call('PUT', `/members/${somsri.id}/hours`, { hoursPerDay: 4 }, somsri.orgToken);
     expect(byEmployee.status).toBe(403);
     const empPage = await page.context().browser()!.newPage();
     await open(empPage, somsri.email, org.name, 'nav-members');
-    await expect(empPage.getByTestId(`hours-${somsri.email}`)).toHaveText('6');
-    await expect(empPage.getByTestId(`save-hours-${somsri.email}`)).toHaveCount(0);
+    await expect(empPage.getByTestId(`hours-text-${somsri.email}`)).toHaveText('6');
+    await expect(empPage.getByTestId(`edit-${somsri.email}`)).toHaveCount(0);
     await empPage.close();
   });
 

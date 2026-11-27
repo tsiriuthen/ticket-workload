@@ -134,3 +134,266 @@ Also checked:
 
 Found and fixed during G4:
 - **Test bugs only:** the AC-1 test picked form options by id although the form uses Angular `ngValue`, so it now picks by label; the AC-6 test looked for "Sales North" anywhere in the row, which the move dropdown also contains, so it now looks for the head badge text. No assertion was weakened and no app code changed.
+
+## REQ-004 projects, positions and the organisation code (with REQ-001 v5)
+
+- Requirements: [REQ-004](../requirements/REQ-004-projects/requirement.md) v6 and [REQ-001](../requirements/REQ-001-org-signup/requirement.md) v5, signed and re-signed by the BA on 2026-11-23 (G1)
+- Change: [`req-004-projects`](../openspec/changes/archive/2026-11-23-req-004-projects/proposal.md), approved by the SA and tech lead on 2026-11-23 (G2)
+- Built: PR [Corp-T/ticket-workload#3](https://github.com/Corp-T/ticket-workload/pull/3), CI green on `api` (unit and DB tests on a fresh database) and `specs`; web build green locally (CI has no web job yet)
+- Gate: **G5 archived** on 2026-11-23. Current behaviour is in `openspec/specs/projects` and `openspec/specs/organizations`. G4 was met under CLAUDE.md G4: every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-004-projects.md`](../e2e/specs/req-004-projects.md); the e2e suite is **written, not run** and runs at the final verification before release.
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`. "unit" is `projects/domain/projects.test.ts` (and `organizations/domain/organization-input.test.ts` for the code); "db" is `api/src/db-tests/req-004.db-test.ts` (and `req-001.db-test.ts` for REQ-001 v5); "e2e" is `e2e/tests/req-004-projects.spec.ts`. Routes are in `projects/projects.routes.ts` unless noted; pages are `pages/projects.component.*` and `pages/project-detail.component.*`.
+
+| AC | Spec (projects › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Creating a project › starts in development with a generated code | POST /projects · `nextGeneratedCode` (locked counter) · create dialog | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Creating a project › admin can, employee cannot | `canCreateProject` · New project button for managers only | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Creating a project › name, start date and owner required | `checkFields` · field errors in the dialog | unit `[AC-3]` (dates) · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Project names and codes › unique in the organisation | `assertFree` (I2) · unique `(organizationId, name)` and `(organizationId, code)` | unit `[AC-4]` · db `[AC-4][AC-5]` · db concurrency (same name) | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Project names and codes › code changed to an unused value | PATCH /projects/{id} · edit dialog | db `[AC-4][AC-5]` | `@AC-5` | db pass · e2e not run |
+| AC-6 | Editing project details › creator, owner, admin only | `projectRights.editDetails` · Edit button by rights | unit `[AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Project positions › one owner, many managers and seniors | PUT …/owner, PUT …/positions · positions dialog | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Seeing projects › every member sees all non-archived | GET /projects | db `[AC-8]` | `@AC-8` | db pass · e2e not run |
+| AC-9 | Inactive members leave positions › warning until a new owner | event `organization.member-inactivated.v1` (`organizations/members.routes.ts`) · subscriber in `projects/index.ts` · read-time filter (T2) · warning tags | db `[AC-9]` (before and after delivery) | `@AC-9` | db pass · e2e not run |
+| AC-10 | Project statuses › manager changes status, history records it | POST …/status · `projectRights.changeStatus` · history list | unit `[AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Project statuses › Reopen → in development | `nextStatus` | unit `[AC-11][AC-17]` · db `[AC-11][AC-17]` | `@AC-11` | unit pass · db pass · e2e not run |
+| AC-12 | Archiving projects › only closed; archive list; restore | POST …/archive, …/restore · `canArchive` · Archive tab | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Isolation of projects | RLS on Project, ProjectPosition, ProjectHistory, ProjectCodeCounter · `withOrg` | db `[AC-13]` (API, direct reads and a refused insert) | `@AC-13` (API) | db pass · e2e not run |
+| AC-14 | Generated project codes › restart after the organisation code changes | counter keyed by organisation code and year · PATCH /organization/code (`organizations`) | unit `[AC-14]` · db `[AC-14]` · db concurrency (6 at once) | `@AC-14` | unit pass · db pass · e2e not run |
+| AC-15 | organizations › Organisation code (3–5 letters) | `normaliseOrganizationCode` (I1) · Organisation settings page | unit REQ-001 `[AC-19]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e not run |
+| AC-16 | Generated project codes › year from the start date | `startYear`, `generatedCode`; typed codes skipped | unit `[AC-16]` · db `[AC-16]` | `@AC-16` | unit pass · db pass · e2e not run |
+| AC-17 | Project statuses › Publish, Hold, Close, Reopen | `nextStatus` · status buttons | unit `[AC-11][AC-17]` · db `[AC-11][AC-17]` | `@AC-17` | unit pass · db pass · e2e not run |
+
+### REQ-001 v5 rows (organisation code)
+
+| AC | Spec (organizations › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-12 | Creating an organisation (modified) › with an organisation code | POST /organizations (`organizations.routes.ts`) · code field in `create-organization.component.html` | db `[AC-12][AC-13]` | `@AC-12` (updated) | db pass · e2e not run |
+| AC-14 | Organisation names (modified) › name and code pair | unique `(name, code)` · `ORGANIZATION_NAME_CODE_TAKEN` | db `[AC-14]` | `@AC-14` (rewritten) | db pass · e2e not run |
+| AC-19 | Organisation code (added) › 3–5 English letters, capitals | `normaliseOrganizationCode` · CHECK `^[A-Z]{3,5}$` | unit `[AC-19]` · db `[AC-19]` | `@AC-19` (new) | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migration:** additive apart from the old unique index on organisation names (T4, approved). Existing sample organisations got codes (T3). `prisma migrate diff` shows no drift; CI applied all migrations to a fresh database.
+- **Module boundaries:** `projects` reaches `organizations` and `accounts` only through their `contracts.ts`; the architecture test passes.
+- **Regression:** REQ-001 to REQ-003 DB tests still pass (53 of the 70 DB tests).
+- **Not covered yet:** BR-14a and BR-16 (new Tasks blocked in on-hold or closed projects; closing open Tasks) are enforced in REQ-005 (see REQ-005 AC-4 and AC-19 below).
+
+## REQ-005 Tasks and Tickets: opening work, estimates and two-step approval
+
+- Requirement: [REQ-005](../requirements/REQ-005-tasks-tickets/requirement.md) v4, signed by the BA on 2026-11-24 (G1)
+- Change: [`req-005-tasks-tickets`](../openspec/changes/archive/2026-11-24-req-005-tasks-tickets/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- Built: commit `a64cb80`, merged into `develop` as `a3b1b4f` without a pull request, at the user's request. CI on `develop` is green (run 45255146532: `api` unit and DB tests on a fresh database, and `specs`). The web build is green locally; CI has no web job.
+- Gate: **G5 archived** on 2026-11-24. Current behaviour is in `openspec/specs/tasks` and `openspec/specs/projects`. G4 was met under CLAUDE.md G4. Every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-005-tasks-tickets.md`](../e2e/specs/req-005-tasks-tickets.md). The e2e suite is **written, not run**: `playwright test --list` finds its 24 tests, and it runs at the final verification before release.
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `tasks/domain/tasks.test.ts`
+  - "db" is `api/src/db-tests/req-005.db-test.ts`
+  - "e2e" is `e2e/tests/req-005-tasks-tickets.spec.ts`
+- **Code:**
+  - routes are in `tasks/tasks.routes.ts` unless noted
+  - pages are `pages/task-list.component.*`, `pages/task-detail.component.*` and `pages/new-task-dialog.component.*`
+
+| AC | Spec (tasks › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Opening a Task › an employee opens a Task for two assignees | POST /tasks · `checkTaskFields` (default priority) · New task dialog | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Task fields › title and details required | `checkTaskFields` · field errors in the dialog | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Task fields › due date in the future | `validDue` · datetime-local in the dialog | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Opening a Task › on hold or closed refuses | `projectForTasks().opensTasks` (`projects/contracts.ts`) · no New task button | db `[AC-4]` | `@AC-4` | db pass · e2e not run |
+| AC-5 | Opening a Task › Requester or inactive member not an assignee | `checkAssignees` · `activeMemberIds` · dialog leaves out the caller | unit `[AC-5]` · db `[AC-5]` | `@AC-5` | unit pass · db pass · e2e not run |
+| AC-6 | Editing a Task and revisions › before anyone estimates, not after | PATCH /tasks/{id} · `canEditTask` (`everEstimated`, I5) · Task row lock | unit `[AC-6]` · db `[AC-6]` · db concurrency (edit and estimate at once) | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Estimating › estimate accepts; invalid refused | `estimateMinutes` · POST /tickets/{id}/estimate | unit `[AC-7]` · db `[AC-7]` | `@AC-7` | unit pass · db pass · e2e not run |
+| AC-8 | Estimating › reject needs a reason | `transition` REJECT · reject dialog | unit `[AC-8]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e not run |
+| AC-9 | Requester approves the time › Hold and back | DECLINE_TIME, ESTIMATE from HOLD (S4) | unit `[AC-9]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e not run |
+| AC-10 | Head approval › only the assignee's head | `canApproveFor` (`organizations/contracts.ts`) · 404 for others (I4) | db `[AC-10]` | `@AC-10` | db pass · e2e not run |
+| AC-11 | Head approval › direct head skips the step | APPROVE_TIME with `requesterIsHead` · `HEAD_SKIPPED` history | unit `[AC-11][AC-12]` · db `[AC-11]` | `@AC-11` | unit pass · db pass · e2e not run |
+| AC-12 | Head approval › head further up does not skip | `headOf` from REQ-003 (direct head only) | unit `[AC-11][AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Head approval › first executive decides | compare-and-set update · `TICKET_STATE_CHANGED` · S2 (no self-approval) | unit `[AC-13]` · db `[AC-13]` (also at once) · db S2 | `@AC-13` | unit pass · db pass · e2e not run |
+| AC-14 | Head approval › new head after a move | head read in the approving transaction | db `[AC-14]` | `@AC-14` | db pass · e2e not run |
+| AC-15 | Rejection, send-back and resending › resend needs a new estimate | HEAD_DECLINE (optional reason, S5) · RESEND clears the estimate | unit `[AC-15][AC-16]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e not run |
+| AC-16 | Rejection, send-back and resending › new assignee | REASSIGN · `FORMER_ASSIGNEE` participant | unit `[AC-15][AC-16]` · db `[AC-16]` | `@AC-16` | unit pass · db pass · e2e not run |
+| AC-17 | Cancelling a Ticket › at any step | CANCEL · `task.ticket-cancelled.v1` (T3) | unit `[AC-17]` · db `[AC-17]` | `@AC-17` | unit pass · db pass · e2e not run |
+| AC-18 | Task status › follows its Tickets | `taskStatus` | unit `[AC-18]` · db `[AC-18]` | `@AC-18` | unit pass · db pass · e2e not run |
+| AC-19 | projects › Closing a project with open Tasks | `project.status-changed.v1` (`projects/projects.routes.ts`) · subscriber in `tasks/index.ts` · `PROJECT_CLOSED` guard (T2) · GET /tasks/open-count (I1) · close warning on `pages/project-detail.component.*` | db `[AC-19]` (before and after delivery) | `@AC-19` | db pass · e2e not run |
+| AC-20 | Isolation of Tasks | RLS on Task, TaskRevision, Ticket, TaskParticipant, TaskHistory · `withOrg` | db `[AC-20]` (API, direct reads and a refused insert) | `@AC-20` (API) | db pass · e2e not run |
+| AC-21 | Editing a Task and revisions › resend makes a new revision | `newRevision` (Task row lock) · `estimatedRevision` · GET /tasks/{id}/revisions/{n} | db `[AC-21]` · db concurrency (two resends at once) | `@AC-21` | db pass · e2e not run |
+| AC-22 | Todo and Follow up › moves as it goes | `listFor` · GET /me/todo, /me/follow-up (I3) · `pages/task-list.component.*` | unit `[AC-22]` · db `[AC-22]` | `@AC-22` | unit pass · db pass · e2e not run |
+| AC-23 | Todo and Follow up › rejected, sent back, Hold | `turnOf` | unit `[AC-23]` · db `[AC-23]` | `@AC-23` | unit pass · db pass · e2e not run |
+| AC-24 | Who can open a Task › others refused; replaced assignee reads | `canRead` (participants, S6) · actions computed per caller | db `[AC-24]` | `@AC-24` | db pass · e2e not run |
+
+Also checked:
+- **Migration:** additive (new enums and tables only). CI applied all migrations to a fresh database.
+- **Module boundaries:**
+  - `tasks` reaches `organizations`, `projects` and `accounts` only through their `contracts.ts`
+  - `projects` never imports `tasks`; it publishes an event instead
+  - the architecture test passes
+- **Regression:**
+  - API unit tests: 78 pass
+  - DB tests: 97 pass, 70 of them for REQ-001 to REQ-004
+  - Landing page: Todo is now the landing page (T7), so earlier e2e tests expect `/todo` after choosing an organisation (I8). They were updated and not run.
+- **Not covered yet:**
+  - BR-20 (re-notify) and notifying the assignee of a cancellation → REQ-008. The event is emitted already.
+  - The "done" step of the Task status → REQ-006.
+
+## REQ-006 start work, submit, recheck, done, transfer, more Tickets and Mark as Done (with REQ-005 v5)
+
+- **Requirements:** [REQ-006](../requirements/REQ-006-work-submit-transfer/requirement.md) v4 signed, and [REQ-005](../requirements/REQ-005-tasks-tickets/requirement.md) v5 re-signed, by the BA on 2026-11-24 (G1)
+- **Change:** [`req-006-work-submit-transfer`](../openspec/changes/archive/2026-11-24-req-006-work-submit-transfer/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `0d4976b`, merged into `develop` as `a3e673b` without a pull request, at the user's request
+  - CI on `develop` is green: run 45280674039, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/tasks` and `openspec/specs/projects`. G4 was met under CLAUDE.md G4:
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-006-work-submit-transfer.md`](../e2e/specs/req-006-work-submit-transfer.md)
+  - the REQ-005 suite was updated for waiting to start
+  - both suites are **written, not run**: `playwright test --list` finds 18 and 24 tests, and they run at the final verification before release
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `tasks/domain/tasks.test.ts`
+  - "db" is `api/src/db-tests/req-006.db-test.ts`
+  - "e2e" is `e2e/tests/req-006-work-submit-transfer.spec.ts`, with shared steps in `e2e/tests/helpers/tasks.ts`
+- **Code:**
+  - routes are in `tasks/tasks.routes.ts`
+  - pages are `pages/task-detail.component.*` and `pages/task-list.component.*`
+
+| AC | Spec (tasks › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Starting work › the assignee starts an approved Ticket | HEAD_APPROVE → WAITING_START · POST /tickets/{id}/start · `startedAt` | unit `[AC-1][AC-2]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Head approval (modified) › direct head → waiting to start | APPROVE_TIME with `requesterIsHead` | unit `[AC-1][AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Submitting work › solution 1–500 | `checkText` · POST …/submit · Submit dialog | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Reviewing work › accept → done with times | POST …/accept · `doneAt` · elapsed on the card | unit `[AC-4][AC-5][AC-6]` · db `[AC-4]` | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Reviewing work › return needs a note | POST …/return · `note` | unit `[AC-4][AC-5][AC-6]` · db `[AC-5]` | `@AC-5` | unit pass · db pass · e2e not run |
+| AC-6 | Recheck › restart, more than once | POST …/restart · new `startedAt` | unit `[AC-4][AC-5][AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Done is final › new Ticket for the same person | no action from DONE · index without DONE (T2) · POST /tasks/{id}/tickets | unit `[AC-7]` · db `[AC-7]` | `@AC-7` | unit pass · db pass · e2e not run |
+| AC-8 | Transferring a Ticket › accepted | REQUEST_TRANSFER, ACCEPT_TRANSFER · `afterTransfer` · `TRANSFER_TARGET`, `FORMER_ASSIGNEE` (I2) | unit `[AC-8][AC-9][AC-10]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e not run |
+| AC-9 | Transferring a Ticket › waiting for estimate and Recheck keep their step | `afterTransfer` | unit `[AC-8][AC-9][AC-10]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e not run |
+| AC-10 | Transferring a Ticket › declined or cancelled | DECLINE_TRANSFER, CANCEL_TRANSFER → `transferFromStatus` | unit `[AC-8][AC-9][AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Transferring a Ticket › same team only | `sameTeam` (`organizations/contracts.ts`) · teammates from GET /org-chart (I3) | db `[AC-11]` | `@AC-11` | db pass · e2e not run |
+| AC-12 | Transferring a Ticket › only some steps | `TRANSFERABLE` | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Adding Tickets to a Task | POST /tasks/{id}/tickets · `canAddTickets` · Task row lock (I6) | unit `[AC-13]` · db `[AC-13]` · db concurrency (with Mark as Done) | `@AC-13` | unit pass · db pass · e2e not run |
+| AC-14 | Mark as Done; Task status (modified) | `taskStatus` with `markedDone` · POST /tasks/{id}/mark-done | unit `[AC-14]` · db `[AC-14]` | `@AC-14` | unit pass · db pass · e2e not run |
+| AC-15 | Cancelling a Ticket (modified) › new steps | CANCEL from every live step | unit `[AC-15]` · db `[AC-15]` | `@AC-15` | unit pass · db pass · e2e not run |
+| AC-16 | Todo and Follow up (modified) | `turnOf`, `listFor` · Mark as Done row (T4, I7) | unit `[AC-16]` · db `[AC-16]` | `@AC-16` | unit pass · db pass · e2e not run |
+| AC-17 | Task history (modified) › work steps | history actions · `task.ticket-changed.v1` (T3, I4) | db `[AC-17]` | `@AC-17` | db pass · e2e not run |
+| AC-18 | projects › Closing a project (modified) › done Tickets stay done | subscriber in `tasks/index.ts` with live Tickets only · open count | db `[AC-18]` | `@AC-18` | db pass · e2e not run |
+
+### REQ-005 v5 rows (changed rules)
+| REQ-005 AC | Change | Test | Result |
+| --- | --- | --- | --- |
+| AC-10, AC-11, AC-13, AC-14 | approval → waiting to start (BR-16) | db `req-005.db-test.ts` (updated) · e2e `req-005-tasks-tickets.spec.ts` (updated) | db pass · e2e not run |
+| AC-18 | waiting to start counts as in progress (BR-22) | unit `[REQ-005][AC-18]` · db | unit pass · db pass |
+| AC-21 | Kob presses Start before the check | db and e2e updated | db pass · e2e not run |
+| AC-19 | open Task = not marked done (BR-27) | db REQ-006 `[AC-18]` | db pass |
+
+Also checked:
+- **Migration:** two parts (I1). Part 1 adds enum values and nullable columns. Part 2 replaces the live-Ticket index (T2, approved exception to rule 8) and backfills `startedAt`. CI applied all migrations to a fresh database.
+- **Module boundaries:** `tasks` reaches `organizations` and `projects` only through `contracts.ts`; the architecture test passes.
+- **Regression:**
+  - API unit tests: 88 pass
+  - DB tests: 117 pass, 97 of them for REQ-001 to REQ-005
+- **Not covered yet:**
+  - notifications for submit and transfer requests → REQ-008 (the event is emitted)
+  - overload warnings when adding Tickets or transferring → REQ-007
+
+## REQ-007 workload, overload warnings, dashboards and the member page
+
+- **Requirement:** [REQ-007](../requirements/REQ-007-overload-dashboard/requirement.md) v4, signed by the BA on 2026-11-24 (G1)
+- **Change:** [`req-007-overload-dashboard`](../openspec/changes/archive/2026-11-24-req-007-overload-dashboard/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `c5b944c`, merged into `develop` as `eee637e` without a pull request, at the user's request
+  - CI on `develop` is green: run 45365877459, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+  - the UI was checked by hand in the browser pane with sample data: dashboard, member page, project workload, and the warning in New task
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/workload`. G4 was met under CLAUDE.md G4:
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-007-overload-dashboard.md`](../e2e/specs/req-007-overload-dashboard.md)
+  - the REQ-002 and REQ-003 suites were updated for the member page
+  - the suite is **written, not run**: `playwright test --list` finds its 13 tests, and it runs at the final verification before release
+  - AC-12 and AC-13 each wait about 70 seconds
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `tasks/domain/workload.test.ts`, plus `organizations/domain/org-chart.test.ts` for the team subtree
+  - "db" is `api/src/db-tests/req-007.db-test.ts`
+  - "e2e" is `e2e/tests/req-007-overload-dashboard.spec.ts`
+- **Code:**
+  - routes are in `tasks/workload.routes.ts`
+  - pages are `pages/dashboard.component.*`, `pages/member-detail.component.*`, `pages/project-detail.component.*` and `pages/overload-warning.component.ts`
+
+| AC | Spec (workload › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Workload of a person › waiting to start does not count | `COUNTED`, `workloadOf` · GET /workload/team | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Workload of a person › submitted counts, done does not | `workloadOf` (one decimal) | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Team dashboard › head sees team and teams under it | `visibleMembers`, `teamSubtree` (`organizations`) | unit `[AC-3]` (subtree) · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Team dashboard › executives and admins see everyone; an employee sees themself | `visibleMembers` | db `[AC-4]` | `@AC-4` | db pass · e2e not run |
+| AC-5 | Team dashboard › inactive members not shown | `workloadPeople` (active only) | db `[AC-5]` | `@AC-5` | db pass · e2e not run |
+| AC-6 | Member page › an admin edits there | `pages/member-detail.component.*` (I2, I4) · PUT /members/{id}/hours | db `[AC-6]` | `@AC-6` | db pass · e2e not run |
+| AC-7 | Isolation of workload | RLS on every table read · `withOrg` | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Overload levels | `workloadOf` (S3: strictly more) | unit `[AC-8]` · db `[AC-8]` | `@AC-8` | unit pass · db pass · e2e not run |
+| AC-9 | Warning when choosing people | GET /workload/people (I1) · `app-overload-warning` in four dialogs (T4) | db `[AC-9]` | `@AC-9` (New task) | db pass · e2e not run · checked by hand |
+| AC-10 | Member page › an employee sees without editing | GET /workload/members/{id} · titles only for readable Tasks (S1) | db `[AC-10]` | `@AC-10` | db pass · e2e not run |
+| AC-11 | Project dashboard | GET /workload/projects/{id} (I5) · project page section | db `[AC-11]` | `@AC-11` | db pass · e2e not run · checked by hand |
+| AC-12 | Ticket over its estimate | `overEstimate` · flag on GET /tasks/{id} · tag on the Ticket card | unit `[AC-12]` · db `[AC-12]` | `@AC-12` | unit pass · db pass · e2e not run |
+| AC-13 | Member page › done Tickets show estimate against actual | `actualMinutes`, `overEstimate` | unit `[AC-13]` · db `[AC-13]` | `@AC-13` | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migration:** none; every figure is worked out from existing tables (T2).
+- **Module boundaries:** `tasks` reaches `organizations`, `projects` and `accounts` only through `contracts.ts`. The architecture test caught a unit test that imported `organizations` directly, and that test was moved (I6).
+- **Regression:**
+  - API unit tests: 94 pass
+  - DB tests: 131 pass, 117 of them for REQ-001 to REQ-006
+  - The members dialogs are gone (T3). The REQ-002 and REQ-003 e2e tests now open the member page and come back with `backToMembers`. The member page shows the same `members-notice` text as the dialog did.
+- **Not covered yet:** telling people that work has reached their step → REQ-008.
+
+## REQ-008 web notifications
+
+- **Requirement:** [REQ-008](../requirements/REQ-008-notifications/requirement.md) v3, signed by the BA on 2026-11-24 (G1)
+- **Change:** [`req-008-notifications`](../openspec/changes/archive/2026-11-24-req-008-notifications/proposal.md), approved by the SA and tech lead on 2026-11-24 (G2)
+- **Built:** commit `4e19fe7`, merged into `develop` as `a6fd2b9` without a pull request, at the user's request
+  - CI on `develop` is green: run 45390883009, with `api` unit and DB tests on a fresh database, and `specs`
+  - the web build is green locally; CI has no web job
+  - the UI has not been checked by hand yet
+- **Gate:** **G5 archived** on 2026-11-24; current behaviour is in `openspec/specs/notifications` and the "Reminding" requirement of `openspec/specs/tasks`. G4 was met under CLAUDE.md G4:
+  - every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-008-notifications.md`](../e2e/specs/req-008-notifications.md)
+  - the suite is **written, not run**: `playwright test --list` finds its 14 tests (AC-8 and AC-13 share one), and it runs at the final verification before release
+  - AC-14 waits up to 2 minutes for the real due-date job
+- **Live updates (client question R29-Q5):** Server-Sent Events (design T4). The web reads `GET /notifications/stream` with fetch, so the token goes in a header. It reconnects by itself and reloads the list after a drop.
+
+Code paths are relative to `api/src/modules/` and `web/src/app/`.
+- **Tests:**
+  - "unit" is `notifications/domain/recipients.test.ts` and `tasks/domain/reminders.test.ts`
+  - "db" is `api/src/db-tests/req-008.db-test.ts`
+  - "e2e" is `e2e/tests/req-008-notifications.spec.ts`
+- **Code:**
+  - the module is `notifications/`: `handlers.ts` (subscribers), `notifications.routes.ts` (list, read, read all, delete, stream), `live.ts`, `store.ts`, `index.ts` (30-day clean-up)
+  - reminders are `POST /tickets/{id}/remind` in `tasks/tasks.routes.ts`; the due-date job is `tasks/due-reminders.ts`
+  - the web parts are `core/notifications.service.ts`, `pages/notification-bell.component.*` and the Remind row in `pages/task-detail.component.*`
+
+| AC | Spec (notifications › … / tasks › …) | Code | Unit / db test | E2E test | Result |
+| --- | --- | --- | --- | --- | --- |
+| AC-1 | Bell › new notification opens the Task | `createdEvents` (tasks) · `stepTarget` · bell `link()` | unit `[AC-1]` · db `[AC-1]` | `@AC-1` | unit pass · db pass · e2e not run |
+| AC-2 | Ticket steps › estimate and time approval | `stepTarget` with `turnOf` (T2) · `headIds` | unit `[AC-2]` · db `[AC-2]` | `@AC-2` | unit pass · db pass · e2e not run |
+| AC-3 | Ticket steps › submit and Recheck | `stepTarget` | unit `[AC-3]` · db `[AC-3]` | `@AC-3` | unit pass · db pass · e2e not run |
+| AC-4 | Ticket steps › transfer request | `transferToUserId` on `task.ticket-changed.v1` | unit `[AC-4]` · db `[AC-4]` | `@AC-4` | unit pass · db pass · e2e not run |
+| AC-5 | Cancelled Tickets | `task.ticket-cancelled.v1` subscriber, one per Ticket (S2) | unit `[AC-5]` · db `[AC-5]` | `@AC-5` | unit pass · db pass · e2e not run |
+| AC-6 | The actor is not told | `stepTarget`, `headRecipients` skip the actor | unit `[AC-6]` · db `[AC-6]` | `@AC-6` | unit pass · db pass · e2e not run |
+| AC-7 | Bell › read all | POST /notifications/read-all, /{id}/read | db `[AC-7]` | `@AC-7` | db pass · e2e not run |
+| AC-8 | Organisations › only the chosen one | RLS `notification_owner` · stream filter by organisation | db `[AC-8]` | `@AC-8` | db pass · e2e not run |
+| AC-9 | Reminding › assignee, once a day | `remindTarget`, `nextRemindAt` · compare-and-set on `lastRemindedAt` | unit `[AC-9]` · db `[AC-9]` | `@AC-9` | unit pass · db pass · e2e not run |
+| AC-10 | Reminding › the head | `task.reminded.v1` with target HEAD · `headIds` | unit `[AC-10]` · db `[AC-10]` | `@AC-10` | unit pass · db pass · e2e not run |
+| AC-11 | Live › without reloading | `live.ts`, GET /notifications/stream (T4) · `NotificationsService.connect` | db `[AC-11]` (real stream) | `@AC-11` | db pass · e2e not run |
+| AC-12 | Roles and positions | `organization.member-roles-changed.v1`, `project.positions-changed.v1` | db `[AC-12]` | `@AC-12` | db pass · e2e not run |
+| AC-13 | Organisations › invitations in every organisation | `organization.invitation-created.v1` · null organisation, `app.notify_account` (T3) | db `[AC-13]` | `@AC-13` | db pass · e2e not run |
+| AC-14 | Due dates | `dueKinds`, `dueWindow` · `runDueReminders` · `TaskDueReminder` key (T5) | unit `[AC-14]` · db `[AC-14]` | `@AC-14` (30 minutes before) | unit pass · db pass · e2e not run |
+| AC-15 | Keeping › 30 days and delete | `keepSince` · `cleanupNotifications` · DELETE /notifications/{id} | unit `[AC-15]` · db `[AC-15]` | `@AC-15` (delete) | unit pass · db pass · e2e not run |
+
+Also checked:
+- **Migrations:**
+  - `20261125200000_req008_notifications` is additive: two enums, two tables and `Ticket.lastRemindedAt`, with RLS
+  - `20261125200100_req008_cleanup_read` was added during G3. The DB test found that the clean-up deleted nothing, because PostgreSQL also applies SELECT policies to the rows a DELETE with a WHERE reads
+- **Events:** the new fields on the task events are additive. A `task.ticket-changed.v1` written before REQ-008 is skipped, because it lacks the Requester.
+- **Redelivery:** a redelivered event adds no second notification (db test); `onceFor` with `notifications.*` consumers.
+- **Module boundaries:** `notifications` reads only its own table and reaches `tasks`, `organizations`, `projects` and `accounts` through `contracts.ts`; the architecture test passes.
+- **Regression:**
+  - API unit tests: 108 pass
+  - DB tests: 147 pass, 131 of them for REQ-001 to REQ-007
+  - web unit tests: 5 pass
+- **Known limit:** an open stream is not closed when its token expires. The next reconnect after expiry gets 401 and logs out.

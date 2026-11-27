@@ -1,0 +1,34 @@
+<p-dialog [visible]="visible()" (visibleChange)="visible.set($event)" (onShow)="onShow()" [modal]="true" [draggable]="false"
+  [header]="i18n.t('tasks.newTitle')" [style]="{ width: '36rem', maxWidth: 'calc(100vw - 2rem)' }">
+  <form class="dialog-body" (ngSubmit)="submit()" novalidate data-testid="new-task-form">
+    @if (error()) { <p class="error" data-testid="new-task-error">{{ error() }}</p> }
+    @if (!projectId()) {
+      <label>{{ i18n.t('tasks.project') }}
+        <p-select name="projectId" data-testid="new-task-project" [options]="projects()" optionLabel="label" optionValue="value"
+          [(ngModel)]="draft.projectId" [placeholder]="i18n.t('tasks.chooseProject')" [filter]="true" appendTo="body" fluid />
+      </label>
+      @if (fieldError('projectId'); as e) { <p class="field-error">{{ e }}</p> }
+    }
+    <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="new-task-title" [(ngModel)]="draft.title" /></label>
+    @if (fieldError('title'); as e) { <p class="field-error" data-testid="new-task-title-error">{{ e }}</p> }
+    <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="new-task-details" [(ngModel)]="draft.details"></textarea></label>
+    @if (fieldError('details'); as e) { <p class="field-error" data-testid="new-task-details-error">{{ e }}</p> }
+    <div class="form-row">
+      <label>{{ i18n.t('tasks.priority') }}
+        <p-select name="priority" data-testid="new-task-priority" [options]="priorities()" optionLabel="label" optionValue="value"
+          [(ngModel)]="draft.priority" appendTo="body" fluid />
+      </label>
+      <label>{{ i18n.t('tasks.dueAt') }} <input pInputText type="datetime-local" name="dueAt" data-testid="new-task-due" [(ngModel)]="draft.dueAt" /></label>
+    </div>
+    @if (fieldError('dueAt'); as e) { <p class="field-error" data-testid="new-task-due-error">{{ e }}</p> }
+    <label>{{ i18n.t('tasks.assignees') }}
+      <p-multiselect name="assignees" data-testid="new-task-assignees" [options]="people()" optionLabel="label" optionValue="value"
+        [(ngModel)]="draft.assigneeUserIds" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
+    </label>
+    <app-overload-warning [userIds]="draft.assigneeUserIds" [names]="names()" />
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [text]="true" (click)="visible.set(false)">{{ i18n.t('tasks.cancel') }}</button>
+      <button pButton type="submit" data-testid="new-task-submit" [loading]="sending()">{{ i18n.t('tasks.create') }}</button>
+    </div>
+  </form>
+</p-dialog>

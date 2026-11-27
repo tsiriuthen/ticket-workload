@@ -1,0 +1,237 @@
+<a class="back-link" routerLink="/todo" data-testid="task-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('tasks.back') }}</a>
+
+@if (notFound()) {
+  <p class="error card" data-testid="task-not-found">{{ i18n.t('error.TASK_NOT_FOUND') }}</p>
+}
+
+@if (task(); as t) {
+  <div class="page-head">
+    <h1 data-testid="task-title">{{ t.title }}</h1>
+    <p-tag [value]="i18n.t($any('taskStatus.' + t.status))" [severity]="taskSeverity(t.status)" data-testid="task-status" />
+    <p-tag [value]="i18n.t($any('priority.' + t.priority))" [severity]="prioritySeverity(t.priority)" data-testid="task-priority" />
+  </div>
+
+  @if (error()) { <p class="error" data-testid="task-error">{{ error() }}</p> }
+  @if (saved()) { <p class="notice" data-testid="task-saved">{{ i18n.t('tasks.saved') }}</p> }
+  @if (t.project.closed) { <p class="warning-box" data-testid="task-project-closed"><i class="pi pi-lock" aria-hidden="true"></i> {{ i18n.t('tasks.projectClosed') }}</p> }
+
+  <section class="card">
+    <dl class="detail-list">
+      <dt>{{ i18n.t('tasks.project') }}</dt><dd><a [routerLink]="['/projects', t.project.id]"><span class="mono">{{ t.project.code }}</span> {{ t.project.name }}</a></dd>
+      <dt>{{ i18n.t('tasks.requester') }}</dt><dd data-testid="task-requester">{{ t.requester.name }}</dd>
+      <dt>{{ i18n.t('tasks.due') }}</dt><dd data-testid="task-due">{{ t.dueAt ? (t.dueAt | date: 'd MMM y, HH:mm') : '—' }}</dd>
+      <dt>{{ i18n.t('tasks.revision') }}</dt><dd data-testid="task-revision">{{ t.revision }}
+        @for (n of revisionsBefore(); track n) {
+          <button pButton type="button" size="small" [text]="true" [attr.data-testid]="'revision-' + n" (click)="showRevision(n)">{{ i18n.t('tasks.viewRevision') }} {{ n }}</button>
+        }
+      </dd>
+    </dl>
+    <p class="task-details" data-testid="task-details">{{ t.details }}</p>
+    <div class="status-actions">
+      @if (t.canEdit) {
+        <button pButton type="button" icon="pi pi-pencil" severity="secondary" [outlined]="true" data-testid="task-edit" (click)="openEdit()">{{ i18n.t('tasks.edit') }}</button>
+      }
+      @if (t.canAddTickets) {
+        <button pButton type="button" icon="pi pi-user-plus" severity="secondary" [outlined]="true" data-testid="task-add-assignees" (click)="openAdd()">{{ i18n.t('tasks.addAssignees') }}</button>
+      }
+      @if (t.canMarkDone) {
+        <button pButton type="button" icon="pi pi-check-circle" severity="success" data-testid="task-mark-done" (click)="markingDone.set(true)">{{ i18n.t('tasks.markDone') }}</button>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{ i18n.t('tasks.tickets') }}</h2>
+    <ul class="ticket-list" data-testid="ticket-list">
+      @for (k of tickets(); track k.id) {
+        <li class="ticket" [attr.data-testid]="'ticket-' + k.assignee.userId">
+          <div class="ticket-head">
+            <strong>{{ k.assignee.name }}</strong>
+            <span>
+              <p-tag [value]="i18n.t($any('ticket.' + k.status))" [severity]="ticketSeverity(k.status)" [attr.data-testid]="'ticket-status-' + k.assignee.userId" />
+              @if (k.overEstimate) { <p-tag severity="danger" icon="pi pi-clock" [value]="i18n.t('workload.overEstimate')" [attr.data-testid]="'ticket-over-' + k.assignee.userId" /> }
+            </span>
+          </div>
+          <div class="ticket-meta">
+            <span>{{ i18n.t('tasks.estimate') }}: <span [attr.data-testid]="'ticket-estimate-' + k.assignee.userId">{{ duration(k.estimateMinutes) }}</span></span>
+            @if (k.reason) { <span class="ticket-reason" [attr.data-testid]="'ticket-reason-' + k.assignee.userId">{{ i18n.t('tasks.reason') }}: {{ k.reason }}</span> }
+            @if (k.startedAt) { <span>{{ i18n.t('tasks.startedAt') }}: <span [attr.data-testid]="'ticket-started-' + k.assignee.userId">{{ k.startedAt | date: 'd MMM y, HH:mm' }}</span></span> }
+            @if (k.doneAt) {
+              <span>{{ i18n.t('tasks.doneAt') }}: <span [attr.data-testid]="'ticket-done-' + k.assignee.userId">{{ k.doneAt | date: 'd MMM y, HH:mm' }}</span></span>
+              <span>{{ i18n.t('tasks.elapsed') }}: <span [attr.data-testid]="'ticket-elapsed-' + k.assignee.userId">{{ elapsed(k.startedAt, k.doneAt) }}</span></span>
+            }
+            @if (k.status === 'WAITING_TRANSFER') { <span [attr.data-testid]="'ticket-transfer-' + k.assignee.userId">{{ waitingFor(k) }}</span> }
+          </div>
+          @if (k.solution) { <p class="ticket-text" [attr.data-testid]="'ticket-solution-' + k.assignee.userId"><strong>{{ i18n.t('tasks.solution') }}:</strong> {{ k.solution }}</p> }
+          @if (k.note && (k.status === 'RECHECK' || k.status === 'WAITING_TRANSFER')) { <p class="ticket-text warn" [attr.data-testid]="'ticket-note-' + k.assignee.userId"><strong>{{ i18n.t('tasks.note') }}:</strong> {{ k.note }}</p> }
+          @if (k.newerRevision) {
+            <p class="warning-box small" [attr.data-testid]="'ticket-newer-' + k.assignee.userId"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ i18n.t('tasks.newerRevision') }}</p>
+          }
+          @if (k.remind; as r) {
+            <div class="remind-row">
+              <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-megaphone" [disabled]="!!r.againAt"
+                [attr.data-testid]="'act-REMIND-' + k.assignee.userId" (click)="remind(k)" [label]="i18n.t(r.target === 'HEAD' ? 'tasks.remindHead' : 'tasks.remind')"></button>
+              @if (r.againAt) { <span class="muted remind-again" [attr.data-testid]="'remind-again-' + k.assignee.userId">{{ i18n.t('tasks.remindAgainAt').replace('{time}', (r.againAt | date: 'd MMM, HH:mm') ?? '') }}</span> }
+            </div>
+          }
+          @if (k.actions.length) {
+            <div class="status-actions">
+              @for (a of k.actions; track a) {
+                <button pButton type="button" size="small" [severity]="a === 'CANCEL' || a === 'REJECT' || a === 'HEAD_DECLINE' || a === 'DECLINE_TIME' || a === 'RETURN' || a === 'DECLINE_TRANSFER' ? 'danger' : 'primary'"
+                  [outlined]="a === 'CANCEL' || a === 'REASSIGN' || a === 'REQUEST_TRANSFER' || a === 'CANCEL_TRANSFER'" [attr.data-testid]="'act-' + a + '-' + k.assignee.userId" (click)="press(a, k)">{{ i18n.t($any('ticketAction.' + a)) }}</button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>{{ i18n.t('tasks.history') }}</h2>
+    <ol class="history" data-testid="task-history">
+      @for (h of history(); track $index) {
+        <li>
+          <span class="history-when">{{ h.at | date: 'medium' }}</span>
+          <span class="history-who">{{ h.actor?.name || i18n.t('history.system') }}</span>
+          <span class="history-what">{{ historyText(h) }}</span>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <!-- Ticket step that needs input -->
+  <p-dialog [visible]="!!dialog()" (visibleChange)="$event || dialog.set(null)" [modal]="true" [draggable]="false"
+    [header]="dialog() ? i18n.t($any('ticketAction.' + dialog()!.action)) : ''" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    @if (dialog(); as d) {
+      <form class="dialog-body" (ngSubmit)="confirmStep()" novalidate data-testid="step-form">
+        @if (error()) { <p class="error" data-testid="step-error">{{ error() }}</p> }
+        @switch (d.action) {
+          @case ('ESTIMATE') {
+            <p class="hint">{{ i18n.t('tasks.estimateHint') }}</p>
+            <div class="form-row">
+              <label>{{ i18n.t('tasks.hours') }} <input pInputText type="number" min="0" step="1" name="hours" data-testid="step-hours" [(ngModel)]="stepDraft.hours" /></label>
+              <label>{{ i18n.t('tasks.minutes') }} <input pInputText type="number" min="0" max="59" step="1" name="minutes" data-testid="step-minutes" [(ngModel)]="stepDraft.minutes" /></label>
+            </div>
+          }
+          @case ('REJECT') {
+            <label>{{ i18n.t('tasks.reason') }} <textarea name="reason" rows="3" data-testid="step-reason" [(ngModel)]="stepDraft.reason"></textarea></label>
+          }
+          @case ('HEAD_DECLINE') {
+            <label>{{ i18n.t('tasks.reasonOptional') }} <textarea name="reason" rows="3" data-testid="step-reason" [(ngModel)]="stepDraft.reason"></textarea></label>
+          }
+          @case ('REASSIGN') {
+            <label>{{ i18n.t('tasks.assignee') }}
+              <p-select name="userId" data-testid="step-assignee" [options]="memberOptions()" optionLabel="label" optionValue="value"
+                [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
+            </label>
+            <app-overload-warning [userIds]="stepDraft.userId" [names]="names()" />
+          }
+          @case ('RESEND') {
+            <p class="hint">{{ i18n.t('tasks.resendHint') }}</p>
+            <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="step-title" [(ngModel)]="taskDraft.title" /></label>
+            @if (fieldError('title'); as e) { <p class="field-error">{{ e }}</p> }
+            <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="step-details" [(ngModel)]="taskDraft.details"></textarea></label>
+            @if (fieldError('details'); as e) { <p class="field-error">{{ e }}</p> }
+            <div class="form-row">
+              <label>{{ i18n.t('tasks.priority') }}
+                <p-select name="priority" [options]="priorities()" optionLabel="label" optionValue="value" [(ngModel)]="taskDraft.priority" appendTo="body" fluid />
+              </label>
+              <label>{{ i18n.t('tasks.dueAt') }} <input pInputText type="datetime-local" name="dueAt" [(ngModel)]="taskDraft.dueAt" /></label>
+            </div>
+            @if (fieldError('dueAt'); as e) { <p class="field-error">{{ e }}</p> }
+          }
+          @case ('CANCEL') {
+            <p data-testid="step-cancel-confirm">{{ i18n.t('tasks.cancelConfirm') }}</p>
+          }
+          @case ('SUBMIT') {
+            <label>{{ i18n.t('tasks.solution') }} <textarea name="solution" rows="4" maxlength="500" data-testid="step-solution" [(ngModel)]="stepDraft.solution"></textarea></label>
+            @if (fieldError('solution'); as e) { <p class="field-error">{{ e }}</p> }
+          }
+          @case ('RETURN') {
+            <label>{{ i18n.t('tasks.note') }} <textarea name="note" rows="3" maxlength="500" data-testid="step-note" [(ngModel)]="stepDraft.note"></textarea></label>
+            @if (fieldError('note'); as e) { <p class="field-error">{{ e }}</p> }
+          }
+          @case ('REQUEST_TRANSFER') {
+            <p class="hint">{{ i18n.t('tasks.transferHint') }}</p>
+            @if (teammates().length) {
+              <label>{{ i18n.t('tasks.transferTo') }}
+                <p-select name="transferTo" data-testid="step-transfer-to" [options]="teammates()" optionLabel="label" optionValue="value"
+                  [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
+              </label>
+              <app-overload-warning [userIds]="stepDraft.userId" [names]="names()" />
+            } @else {
+              <p data-testid="step-no-teammates">{{ i18n.t('tasks.noTeammates') }}</p>
+            }
+          }
+        }
+        <div class="dialog-actions">
+          <button pButton type="button" severity="secondary" [text]="true" (click)="dialog.set(null)">{{ i18n.t('tasks.close') }}</button>
+          <button pButton type="submit" [severity]="d.action === 'CANCEL' || d.action === 'REJECT' || d.action === 'HEAD_DECLINE' ? 'danger' : 'primary'"
+            data-testid="step-submit">{{ i18n.t($any('ticketAction.' + d.action)) }}</button>
+        </div>
+      </form>
+    }
+  </p-dialog>
+
+  <!-- REQ-006: add assignees -->
+  <p-dialog [visible]="adding()" (visibleChange)="$event || adding.set(false)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('tasks.addAssignees')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <form class="dialog-body" (ngSubmit)="saveAdd()" novalidate>
+      @if (error()) { <p class="error" data-testid="add-error">{{ error() }}</p> }
+      <p-multiselect name="assignees" data-testid="add-assignees" [options]="addOptions()" optionLabel="label" optionValue="value"
+        [(ngModel)]="addDraft" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
+      <app-overload-warning [userIds]="addDraft" [names]="names()" />
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" (click)="adding.set(false)">{{ i18n.t('tasks.cancel') }}</button>
+        <button pButton type="submit" data-testid="add-save">{{ i18n.t('tasks.addAssignees') }}</button>
+      </div>
+    </form>
+  </p-dialog>
+
+  <!-- REQ-006: Mark as Done -->
+  <p-dialog [visible]="markingDone()" (visibleChange)="$event || markingDone.set(false)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('tasks.markDone')" [style]="{ width: '28rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <p data-testid="mark-done-confirm">{{ i18n.t('tasks.markDoneConfirm') }}</p>
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [text]="true" (click)="markingDone.set(false)">{{ i18n.t('tasks.close') }}</button>
+      <button pButton type="button" severity="success" data-testid="mark-done-submit" (click)="markDone()">{{ i18n.t('tasks.markDone') }}</button>
+    </div>
+  </p-dialog>
+
+  <!-- Edit the Task before anyone estimates -->
+  <p-dialog [visible]="editing()" (visibleChange)="$event || editing.set(false)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('tasks.edit')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    <form class="dialog-body" (ngSubmit)="saveEdit()" novalidate>
+      @if (error()) { <p class="error">{{ error() }}</p> }
+      <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="edit-task-title" [(ngModel)]="taskDraft.title" /></label>
+      @if (fieldError('title'); as e) { <p class="field-error">{{ e }}</p> }
+      <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="edit-task-details" [(ngModel)]="taskDraft.details"></textarea></label>
+      @if (fieldError('details'); as e) { <p class="field-error">{{ e }}</p> }
+      <div class="form-row">
+        <label>{{ i18n.t('tasks.priority') }}
+          <p-select name="priority" [options]="priorities()" optionLabel="label" optionValue="value" [(ngModel)]="taskDraft.priority" appendTo="body" fluid />
+        </label>
+        <label>{{ i18n.t('tasks.dueAt') }} <input pInputText type="datetime-local" name="dueAt" [(ngModel)]="taskDraft.dueAt" /></label>
+      </div>
+      @if (fieldError('dueAt'); as e) { <p class="field-error">{{ e }}</p> }
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" (click)="editing.set(false)">{{ i18n.t('tasks.cancel') }}</button>
+        <button pButton type="submit" data-testid="edit-task-save">{{ i18n.t('tasks.save') }}</button>
+      </div>
+    </form>
+  </p-dialog>
+
+  <!-- An old revision -->
+  <p-dialog [visible]="!!revision()" (visibleChange)="$event || revision.set(null)" [modal]="true" [draggable]="false"
+    [header]="i18n.t('tasks.revision') + ' ' + (revision()?.revision ?? '')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    @if (revision(); as r) {
+      <dl class="detail-list" data-testid="revision-view">
+        <dt>{{ i18n.t('tasks.title') }}</dt><dd>{{ r.title }}</dd>
+        <dt>{{ i18n.t('tasks.priority') }}</dt><dd>{{ i18n.t($any('priority.' + r.priority)) }}</dd>
+        <dt>{{ i18n.t('tasks.due') }}</dt><dd>{{ r.dueAt ? (r.dueAt | date: 'd MMM y, HH:mm') : '—' }}</dd>
+      </dl>
+      <p class="task-details" data-testid="revision-details">{{ r.details }}</p>
+    }
+  </p-dialog>
+}

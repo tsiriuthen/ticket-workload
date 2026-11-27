@@ -12,39 +12,12 @@ import type { PackageOption } from './packages';
 
 /**
  * Create an organisation (REQ-001 BR-12 to BR-14, BR-16 to BR-19, AC-12 to AC-14). Name is required,
- * description optional, a package must be chosen. There are no payment fields at any step.
+ * description optional, a package must be chosen. REQ-001 v5 BR-21: the organisation code is required. There are no payment fields at any step.
  */
 @Component({
   selector: 'app-create-organization',
   imports: [ButtonModule, InputTextModule, ReactiveFormsModule],
-  template: `
-    <section class="card narrow">
-      <h1>{{ i18n.t('create.title') }}</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label>{{ i18n.t('create.name') }} <input pInputText data-testid="org-name" formControlName="name" /></label>
-        @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-name">{{ e }}</p> }
-
-        <label>{{ i18n.t('create.description') }} <textarea data-testid="org-description" formControlName="description" rows="3"></textarea></label>
-
-        <fieldset class="packages">
-          <legend>{{ i18n.t('create.package') }}</legend>
-          @for (p of packages(); track p.code) {
-            <label>
-              <input type="radio" formControlName="packageCode" [value]="p.code" [attr.data-testid]="'package-' + p.code" />
-              <span>{{ p.name }}</span>
-              @if (p.isSample) { <span class="badge">{{ i18n.t('package.sample') }}</span> }
-            </label>
-          }
-        </fieldset>
-        @if (fieldError('packageCode'); as e) { <p class="field-error" data-testid="error-packageCode">{{ e }}</p> }
-
-        <p class="muted">{{ i18n.t('create.trialNote') }}</p>
-        <p class="muted">{{ i18n.t('create.noPayment') }}</p>
-        @if (formError()) { <p class="error" data-testid="form-error">{{ formError() }}</p> }
-        <button pButton type="submit" data-testid="org-submit" [disabled]="busy()">{{ i18n.t('create.submit') }}</button>
-      </form>
-    </section>
-  `,
+  templateUrl: './create-organization.component.html',
 })
 export class CreateOrganizationComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
@@ -57,7 +30,7 @@ export class CreateOrganizationComponent implements OnInit {
   private readonly errorCode = signal<string | null>(null);
   protected readonly formError = computed(() => (this.errorCode() ? this.i18n.code('error', this.errorCode()!) : ''));
 
-  protected readonly form = inject(FormBuilder).nonNullable.group({ name: '', description: '', packageCode: '' });
+  protected readonly form = inject(FormBuilder).nonNullable.group({ name: '', code: '', description: '', packageCode: '' });
 
   async ngOnInit(): Promise<void> {
     const r = await firstValueFrom(this.http.get<{ packages: PackageOption[] }>('/api/packages'));
@@ -85,7 +58,7 @@ export class CreateOrganizationComponent implements OnInit {
       };
       this.session.useOrganizationToken(r.token, membership);
       await this.session.loadMemberships();
-      await this.router.navigate(['/status']);
+      await this.router.navigate(['/todo']);
     } catch (err) {
       const e = apiError(err);
       this.fieldCodes.set(e.details?.fields ?? {});

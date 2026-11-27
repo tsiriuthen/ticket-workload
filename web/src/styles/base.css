@@ -1,0 +1,91 @@
+/* Element defaults and page layout primitives */
+
+/* Element defaults sit in a layer, so PrimeNG component styles (unlayered) win over them. */
+@layer base {
+/* ── 3. Base ──────────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg-canvas); }
+main { max-width: 1120px; margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-12); }
+h1 { font-size: var(--text-xl); line-height: var(--leading-tight); font-weight: 600; margin: 0 0 var(--space-4); letter-spacing: -0.01em; }
+h2 { font-size: var(--text-lg); line-height: var(--leading-tight); font-weight: 600; margin: 0 0 var(--space-4); }
+a { color: var(--color-action-primary-text); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* ── 4. Top bar ───────────────────────────────────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-bg-surface); border-bottom: 1px solid var(--color-border);
+}
+.brand { font-weight: 700; font-size: var(--text-base); color: var(--color-text-primary); display: inline-flex; align-items: center; gap: var(--space-2); }
+.brand::before {
+  content: ''; width: 24px; height: 24px; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--indigo-600), var(--teal-700));
+}
+.brand:hover { text-decoration: none; }
+.spacer { flex: 1; }
+.topbar > .muted { font-size: var(--text-sm); }
+
+/* ── 5. Surfaces and layout ───────────────────────────────────────────────── */
+.card {
+  background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  padding: var(--space-6); margin-bottom: var(--space-6); box-shadow: var(--shadow-sm);
+}
+.card p { margin: var(--space-2) 0; }
+.narrow { max-width: 520px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.muted { color: var(--color-text-secondary); }
+.big-number { font-size: var(--text-2xl); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+
+/* feedback: never colour alone, always text + a tinted box */
+.error, .notice {
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--text-sm);
+}
+.error { color: var(--color-feedback-danger-text); background: var(--color-feedback-danger-bg); border: 1px solid var(--color-feedback-danger-border); }
+.notice { color: var(--color-feedback-success-text); background: var(--color-feedback-success-bg); }
+[data-testid$='-notice'].muted {
+  color: var(--color-feedback-success-text); background: var(--color-feedback-success-bg);
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--text-sm);
+}
+.field-error { color: var(--color-feedback-danger-text); font-size: var(--text-sm); margin: 2px 0 0; }
+
+/* ── 6. Forms and buttons (component-spec: default, hover, focus, disabled) ─ */
+form { display: flex; flex-direction: column; gap: var(--space-4); }
+label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); font-weight: 500; color: var(--color-text-primary); }
+label.inline { flex-direction: row; align-items: center; }
+input, select, textarea {
+  font: inherit; font-size: var(--text-sm); font-weight: 400; color: var(--color-text-primary);
+  min-height: 40px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-surface);
+}
+input:hover, select:hover { border-color: var(--gray-500); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--color-focus-ring); box-shadow: 0 0 0 3px var(--indigo-200); }
+label.checkbox { flex-direction: row; gap: var(--space-2); align-items: center; font-weight: 400; }
+label.checkbox input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--color-action-primary); }
+
+button, .button {
+  font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+  min-height: 40px; padding: var(--space-2) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-md);
+  background: var(--color-action-primary); color: #fff; align-self: flex-start;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+button:hover, .button:hover { background: var(--color-action-primary-hover); text-decoration: none; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: var(--color-bg-surface); color: var(--color-text-primary); border-color: var(--color-border-strong); font-weight: 500; }
+button.secondary:hover { background: var(--color-bg-subtle); }
+button.link { background: none; color: var(--color-action-primary-text); padding: var(--space-1) var(--space-2); min-height: 0; font-weight: 500; }
+button.link:hover { background: var(--color-action-primary-subtle); }
+button.danger { background: var(--color-feedback-danger-text); }
+
+/* ── 7. Tables ────────────────────────────────────────────────────────────── */
+table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+th, td { text-align: left; padding: var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+th { color: var(--color-text-tertiary); font-weight: 600; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; background: var(--color-bg-canvas); }
+tbody tr:hover { background: var(--color-bg-canvas); }
+
+} /* end @layer base */

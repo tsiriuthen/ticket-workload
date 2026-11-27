@@ -85,8 +85,9 @@ export const api = {
     return { ...account, orgToken: await api.choose(account, org.id) };
   },
 
-  async createOrg(account: Account, name: string, packageCode = 'sample-small'): Promise<Organization> {
-    const res = await call('POST', '/organizations', { name, packageCode }, account.token);
+  /** REQ-001 v5: the organisation code is required (3–5 English letters). */
+  async createOrg(account: Account, name: string, packageCode = 'sample-small', code = 'TST'): Promise<Organization> {
+    const res = await call('POST', '/organizations', { name, code, packageCode }, account.token);
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     return { id: res.body.organization.id, name: res.body.organization.name, token: res.body.token, trialGranted: res.body.subscription.trialGranted };
   },
@@ -108,4 +109,26 @@ export async function pick(page: Page, select: Locator, label: string): Promise<
   await select.click();
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   await page.getByRole('option', { name: new RegExp(`^\\s*${escaped}$`) }).click();
+}
+
+/** Members page: open the member page of one member, where admins and executives edit (REQ-007 design T3). */
+export async function openEdit(page: Page, email: string): Promise<void> {
+  await page.getByTestId(`edit-${email}`).click();
+  await expect(page.getByTestId('member-dialog')).toBeVisible();
+}
+
+/** Member page: go back to the members list. */
+export async function backToMembers(page: Page): Promise<void> {
+  await page.getByTestId('member-back').click();
+  await expect(page.getByTestId('members-table')).toBeVisible();
+}
+
+/** Member page: save the edits. */
+export async function saveEdit(page: Page): Promise<void> {
+  await page.getByTestId('edit-save').click();
+}
+
+/** Members page: show the pending invitations tab. */
+export async function openPendingTab(page: Page): Promise<void> {
+  await page.getByTestId('tab-pending').click();
 }

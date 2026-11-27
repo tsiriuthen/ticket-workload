@@ -1,0 +1,91 @@
+<h1 class="page-title">{{ i18n.t('members.title') }} · {{ session.organization()?.organizationName }}</h1>
+
+@if (manager() || headsTeam()) {
+  <section class="card invite-panel">
+    <h2>{{ i18n.t('invite.title') }}</h2>
+    <form class="invite-row" (ngSubmit)="invite()" novalidate>
+      <input pInputText type="email" name="inviteEmail" data-testid="invite-email" [(ngModel)]="inviteEmail"
+        [placeholder]="i18n.t('signup.email')" [attr.aria-label]="i18n.t('signup.email')" />
+      @if (manager()) {
+        <label class="checkbox"><input type="checkbox" name="inviteAdmin" data-testid="invite-admin" [(ngModel)]="inviteAdmin" /> {{ i18n.t('role.admin') }}</label>
+        <label class="checkbox"><input type="checkbox" name="inviteExecutive" data-testid="invite-executive" [(ngModel)]="inviteExecutive" /> {{ i18n.t('role.executive') }}</label>
+      }
+      <button pButton type="submit" icon="pi pi-send" data-testid="invite-submit">{{ i18n.t('invite.submit') }}</button>
+    </form>
+    @if (inviteError()) { <p class="error" data-testid="invite-error">{{ inviteError() }}</p> }
+    <p class="hint">
+      @if (manager()) { {{ i18n.t('invite.employeeAlways') }} } @else {
+        <span data-testid="invite-head-hint">{{ i18n.t('invite.headHint') }} ({{ teamName(headsTeam()) }})</span>
+      }
+      {{ i18n.t('invite.noEmailSent') }}
+    </p>
+  </section>
+}
+
+<section class="card">
+  @if (notice()) { <p class="muted" data-testid="members-notice">{{ notice() }}</p> }
+  @if (error()) { <p class="error" data-testid="members-error">{{ error() }}</p> }
+
+  @if (manager()) {
+    <p-tabs [(value)]="tab">
+      <p-tablist>
+        <p-tab value="members" data-testid="tab-members"><i class="pi pi-users" aria-hidden="true"></i> {{ i18n.t('members.tabMembers') }} <span class="count">{{ members().length }}</span></p-tab>
+        <p-tab value="pending" data-testid="tab-pending"><i class="pi pi-envelope" aria-hidden="true"></i> {{ i18n.t('invite.pendingTitle') }} <span class="count">{{ pending().length }}</span></p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="members"><ng-container *ngTemplateOutlet="membersTable" /></p-tabpanel>
+        <p-tabpanel value="pending"><ng-container *ngTemplateOutlet="pendingList" /></p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+  } @else {
+    <ng-container *ngTemplateOutlet="membersTable" />
+  }
+</section>
+
+<ng-template #membersTable>
+  <p-table [value]="members()" dataKey="userId" data-testid="members-table" styleClass="members-table" [tableStyle]="{ 'min-width': '64rem' }">
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="name">{{ i18n.t('members.name') }} <p-sortIcon field="name" /></th>
+          <th>{{ i18n.t('members.status') }}</th>
+          <th>{{ i18n.t('members.team') }}</th>
+          <th>{{ i18n.t('members.hours') }}</th>
+          @if (manager()) { <th class="edit-cell"><span class="sr-only">{{ i18n.t('members.manage') }}</span></th> }
+        </tr>
+      </ng-template>
+      <ng-template #body let-m>
+          <tr [attr.data-testid]="'member-' + m.email">
+            <td>
+              <a class="person-link" [routerLink]="['/members', m.userId]" [attr.data-testid]="'view-' + m.email">
+                <span class="avatar" aria-hidden="true">{{ initialsOf(m.name) }}</span><span class="name-block"><span class="name">{{ m.name }}</span><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" [showEmployee]="false" /></span>
+              </a>
+            </td>
+            <td><span class="status-dot" [class.inactive]="m.status !== 'ACTIVE'" [attr.data-testid]="'status-' + m.email">{{ i18n.t(m.status === 'ACTIVE' ? 'status.active' : 'status.inactive') }}</span></td>
+            <td [attr.data-testid]="'team-' + m.email">{{ teamName(m.teamId) }}</td>
+            <td class="num-cell" [attr.data-testid]="'hours-text-' + m.email">{{ m.hoursPerDay }}</td>
+            @if (manager()) {
+              <td class="edit-cell">
+                <a pButton icon="pi pi-pencil" [rounded]="true" [text]="true" severity="secondary" [routerLink]="['/members', m.userId]"
+                  [attr.data-testid]="'edit-' + m.email" [attr.aria-label]="i18n.t('members.edit') + ' ' + m.name"></a>
+              </td>
+            }
+          </tr>
+      </ng-template>
+  </p-table>
+</ng-template>
+
+<ng-template #pendingList>
+  @if (pending().length === 0) { <p class="muted" data-testid="pending-empty">{{ i18n.t('invite.pendingEmpty') }}</p> }
+  <ul class="org-list" data-testid="pending-list">
+    @for (p of pending(); track p.id) {
+      <li class="invitation" [attr.data-testid]="'pending-' + p.email">
+        <div>
+          <strong>{{ p.email }}</strong>
+          <app-role-badges [admin]="p.roles.admin" [executive]="p.roles.executive" />
+          <div class="muted">{{ i18n.t('invite.expires') }}: {{ date(p.expiresAt) }}</div>
+        </div>
+        <button pButton type="button" size="small" severity="secondary" [outlined]="true" [attr.data-testid]="'cancel-' + p.email" (click)="cancel(p.id)">{{ i18n.t('invite.cancel') }}</button>
+      </li>
+    }
+  </ul>
+</ng-template>

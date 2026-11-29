@@ -1,5 +1,9 @@
 # ticket-workload (ชื่อชั่วคราว)
 
+> **โปรเจกต์ฝึกสำหรับ portfolio** ลูกค้า คำตอบ intake และข้อมูลทั้งหมดใน `discovery/` และ `requirements/` เป็นข้อมูลสมมติ ไม่ใช่ลูกค้าหรืองานจริง ทำขึ้นเพื่อซ้อม workflow การส่งมอบงานที่มี AI ช่วย ตั้งแต่ requirement ไปจนถึง spec โค้ด และ automated test
+>
+> *Practice project for a portfolio. The client, intake answers and all data in `discovery/` and `requirements/` are fictional.*
+
 บริการเว็บแบบหลายองค์กร ใช้เปิด Task และ Ticket รายโปรเจกต์ Assign ข้ามทีมได้โดยมีขั้นอนุมัติ เก็บประวัติทุกขั้น และเตือนเมื่อพนักงานงานล้น รายละเอียดอยู่ใน [product brief](discovery/product-brief.md)
 
 โปรเจกต์นี้เริ่มจากแนวคิด แล้วทำทีละ requirement ทุกชิ้นเดินตามลำดับนี้

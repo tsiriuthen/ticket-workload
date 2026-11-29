@@ -3,7 +3,7 @@
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Expected texts are the screen texts in web/src/app/core/messages.ts.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { api, logIn, openEdit, pick, unique, type Account, type Organization } from './helpers/api';
 
 const NAME_TAKEN = 'ชื่อโปรเจกต์นี้มีในองค์กรแล้ว';
@@ -37,6 +37,19 @@ async function openProject(page: Page, code: string) {
   await page.getByTestId(`open-${code}`).click();
   await expect(page.getByTestId('detail-code')).toHaveText(code);
 }
+
+/** Picks several people in one multi-select: its list stays open between picks, so it is opened once. */
+async function pickMany(page: Page, select: Locator, labels: string[]) {
+  await select.click();
+  for (const label of labels) {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await page.getByRole('option', { name: new RegExp(`^\\s*${escaped}$`) }).click();
+  }
+  await page.keyboard.press('Escape');
+}
+
+/** A project row in the tab that is shown; PrimeNG keeps the other tab's rows in the page, hidden. */
+const listed = (page: Page, code: string) => page.getByRole('tabpanel').getByTestId(`project-${code}`);
 
 test.describe('REQ-004 projects, positions and the organisation code', { tag: '@REQ-004' }, () => {
   test('executive creates a project; it starts in development with a generated code', { tag: '@AC-1' }, async ({ page }) => {
@@ -139,10 +152,8 @@ test.describe('REQ-004 projects, positions and the organisation code', { tag: '@
     await openProject(page, p.code);
     await page.getByTestId('detail-edit-positions').click();
     await pick(page, page.getByTestId('positions-owner'), `r4ac7-a (${a.email})`);
-    for (const who of [`r4ac7-a (${a.email})`, `r4ac7-b (${b.email})`]) await pick(page, page.getByTestId('positions-managers'), who);
-    await page.keyboard.press('Escape');
-    for (const who of [`r4ac7-b (${b.email})`, `r4ac7 (${admin.email})`]) await pick(page, page.getByTestId('positions-seniors'), who);
-    await page.keyboard.press('Escape');
+    await pickMany(page, page.getByTestId('positions-managers'), [`r4ac7-a (${a.email})`, `r4ac7-b (${b.email})`]);
+    await pickMany(page, page.getByTestId('positions-seniors'), [`r4ac7-b (${b.email})`, `r4ac7 (${admin.email})`]);
     await page.getByTestId('positions-save').click();
     await expect(page.getByTestId('detail-owner')).toHaveText('r4ac7-a');
     await expect(page.getByTestId('detail-managers')).toHaveText('r4ac7-a, r4ac7-b');
@@ -215,8 +226,9 @@ test.describe('REQ-004 projects, positions and the organisation code', { tag: '@
     await page.getByTestId('action-ARCHIVE').click();
     await expect(page.getByTestId('detail-archived')).toBeVisible();
     await page.getByTestId('projects-back').click();
-    await expect(page.getByTestId(`project-${p.code}`)).toHaveCount(0);
+    await expect(listed(page, p.code)).toHaveCount(0);
     await page.getByTestId('tab-archive').click();
+    await expect(listed(page, p.code)).toBeVisible();
     await openProject(page, p.code);
     await page.getByTestId('action-RESTORE').click();
     await page.getByTestId('projects-back').click();
@@ -283,6 +295,6 @@ test.describe('REQ-004 projects, positions and the organisation code', { tag: '@
     await expect(page.getByTestId('detail-status')).toHaveText('ปิดแล้ว');
     await page.getByTestId('action-REOPEN').click();
     await expect(page.getByTestId('detail-status')).toHaveText(IN_DEV);
-    await expect(page.getByTestId('detail-history').locator('li')).toHaveCount(5); // created, hold, publish, close, reopen
+    await expect(page.getByTestId('detail-history').locator('li')).toHaveCount(6); // created, positions, hold, publish, close, reopen (spec: Project history records position changes)
   });
 });

@@ -149,7 +149,10 @@ test.describe('REQ-006 work, submit, transfer and Mark as Done', { tag: '@REQ-00
     await page.getByTestId('add-assignees').click();
     await page.getByRole('option', { name: new RegExp(s.b1.email) }).click();
     await page.keyboard.press('Escape');
+    // Read the Tickets only after the save has answered, or the new one may not exist yet.
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/tasks/${id}/tickets`));
     await page.getByTestId('add-save').click();
+    expect((await saved).ok()).toBe(true);
     const tickets = (await api.call('GET', `/tasks/${id}`, undefined, s.a1.orgToken)).body.tickets as any[];
     expect(tickets.map((x) => x.status)).toEqual(['DONE', 'WAITING_ESTIMATE']);
   });

@@ -456,6 +456,7 @@ test.describe('REQ-005 Tasks and Tickets', { tag: '@REQ-005' }, () => {
   });
 
   test('a Ticket moves between Todo and Follow up as it goes', { tag: '@AC-22' }, async ({ browser }) => {
+    test.slow(); // three people, five steps, two lists each: about 30 page loads
     const s = await setup('r5ac22');
     const id = await openTask(s, s.a1.orgToken, [s.b1.id]);
     const t = await ticketId(id, s.a1.orgToken, s.b1.id);

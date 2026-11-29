@@ -70,8 +70,12 @@ test.describe('REQ-008 notifications', { tag: '@REQ-008' }, () => {
     await step(k, 'start', s.b1.orgToken);
     await step(k, 'submit', s.b1.orgToken, { solution: 'Fixed' });
     await enter(page, s.a1, s.org);
-    await expectInBell(page, 'TICKET_STEP', t.title);
-    await expect(item(page, 'TICKET_STEP', t.title).filter({ hasText: 'ส่งงาน' })).toBeVisible();
+    // The Requester also has the earlier "estimated" item for this Task, so wait for the submit item itself.
+    await expect(async () => {
+      await page.reload();
+      await openBell(page);
+      await expect(item(page, 'TICKET_STEP', t.title).filter({ hasText: 'ส่งงาน' })).toBeVisible({ timeout: 1_000 });
+    }).toPass(WAIT);
 
     await step(k, 'return', s.a1.orgToken, { note: 'Again' });
     const assignee = await browser.newPage();

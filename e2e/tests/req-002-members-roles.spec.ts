@@ -185,9 +185,14 @@ test.describe('REQ-002 invite members, roles and inactive members', { tag: '@REQ
     await expect(empPage.getByTestId('invite-email')).toHaveCount(0);
 
     // After choosing the organisation again, the executive's rights apply.
+    // Todo is the landing page (REQ-005 design T7); the status page heading names the current organisation.
     await pick(empPage, empPage.getByTestId('org-switcher'), other.name);
+    await empPage.waitForURL(/\/todo$/); // the switch reloads the app on Todo
+    await empPage.goto('/status');
     await expect(empPage.locator('h1')).toContainText(other.name);
     await pick(empPage, empPage.getByTestId('org-switcher'), org.name);
+    await empPage.waitForURL(/\/todo$/);
+    await empPage.goto('/status');
     await expect(empPage.locator('h1')).toContainText(org.name);
     await empPage.getByTestId('nav-members').click();
     await expect(empPage.getByTestId('invite-email')).toBeVisible();

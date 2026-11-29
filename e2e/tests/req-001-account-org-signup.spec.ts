@@ -22,6 +22,12 @@ async function chooseOrg(page: Page, name: string) {
   await expect(page).toHaveURL(/\/todo$/);
 }
 
+/** Todo is the landing page (REQ-005 design T7); the status page heading names the current organisation. */
+async function openStatus(page: Page) {
+  await page.goto('/status');
+  await expect(page).toHaveURL(/\/status$/);
+}
+
 test.describe('REQ-001 account sign-up, login and organisation creation', { tag: '@REQ-001' }, () => {
   test('visitor signs up and lands on the no-organisation screen', { tag: '@AC-1' }, async ({ page }) => {
     await fillSignUp(page, { name: 'Somchai', email: uniqueEmail('ac1'), password: PASSWORD, phone: '0812345678', consent: true });
@@ -139,9 +145,12 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     await expect(page).toHaveURL(/\/organizations\/choose$/);
 
     await chooseOrg(page, a.name);
+    await openStatus(page);
     await expect(page.locator('h1')).toContainText(a.name);
 
     await pick(page, page.getByTestId('org-switcher'), b.name);
+    await page.waitForURL(/\/todo$/); // the switch reloads the app on Todo
+    await openStatus(page);
     await expect(page.locator('h1')).toContainText(b.name);
     await expect(page.getByTestId('org-switcher')).toContainText(b.name);
   });
@@ -254,6 +263,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
 
     await logIn(page, account.email);
     await chooseOrg(page, org.name);
+    await openStatus(page);
     await expect(page.getByTestId('trial-days-left')).toHaveText('80');
     await expect(page.getByTestId('next-package')).toHaveText('Sample Medium');
   });
@@ -263,6 +273,7 @@ test.describe('REQ-001 account sign-up, login and organisation creation', { tag:
     const org = await api.createOrg(account, unique('Change Co'), 'sample-small');
     await logIn(page, account.email);
     await chooseOrg(page, org.name);
+    await openStatus(page);
 
     const daysBefore = await page.getByTestId('trial-days-left').textContent();
     const endBefore = await page.getByTestId('trial-ends').textContent();

@@ -139,12 +139,14 @@ test.describe('REQ-007 workload, warnings and dashboards', { tag: '@REQ-007' }, 
     await enter(page, s.a1, s.org);
     await page.goto(`/projects/${s.projectId}`);
     await page.getByTestId('project-new-task').click();
-    await page.getByTestId('new-task-title').fill('Extra work');
-    await page.getByTestId('new-task-details').fill('Needs two people');
+    // Pick the assignees first: their options appear only after the dialog has opened and reset its form,
+    // so text typed earlier would be cleared.
     await page.getByTestId('new-task-assignees').click();
     await page.getByRole('option', { name: new RegExp(s.b1.email) }).click();
     await page.getByRole('option', { name: new RegExp(s.b2.email) }).click();
-    await page.getByText('เปิด Task ใหม่').click(); // close the list
+    await page.keyboard.press('Escape'); // close the list; its overlay covers the dialog title
+    await page.getByTestId('new-task-title').fill('Extra work');
+    await page.getByTestId('new-task-details').fill('Needs two people');
     await expect(page.getByTestId(`overload-${s.b1.id}`)).toContainText(T.over);
     await expect(page.getByTestId(`overload-${s.b1.id}`)).toContainText('1.1');
     await expect(page.getByTestId(`overload-${s.b2.id}`)).toContainText(T.near);

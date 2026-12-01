@@ -436,13 +436,16 @@ Also checked:
 ## REQ-014 loading states (skeleton, failure and Try again)
 
 - **Requirement:** [REQ-014](../requirements/REQ-014-loading-states/requirement.md) v3, signed by the BA on 2026-11-29 (G1)
-- **Change:** [`req-014-loading-states`](../openspec/changes/req-014-loading-states/proposal.md), approved by the SA and tech lead on 2026-12-01 (G2). S1–S4 and T1–T6 were accepted as proposed.
+- **Change:** [`req-014-loading-states`](../openspec/changes/archive/2026-12-02-req-014-loading-states/proposal.md), approved by the SA and tech lead on 2026-12-01 (G2). S1–S4 and T1–T6 were accepted as proposed.
 - **Built:** on branch `feature/req-014-loading-states`, web only, with no API, data or event change
   - web build is green locally
   - web unit tests: 14 pass, 9 of them new for REQ-014
   - CI green on `develop` after the merge (e822880): specs and api jobs, [run 46713734372](https://github.com/tsiriuthen/ticket-workload/actions/runs/46713734372)
   - the UI has not been checked by hand yet
-- **Gate:** G3 met on 2026-12-02 (every task ticked, CI green on `develop`). For G4, every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-014-loading-states.md`](../e2e/specs/req-014-loading-states.md).
+- **Gate:**
+  - G3 met on 2026-12-02: every task ticked, CI green on `develop`
+  - G4: every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-014-loading-states.md`](../e2e/specs/req-014-loading-states.md)
+  - G5 met on 2026-12-02: archived as `2026-12-02-req-014-loading-states`; [`openspec/specs/loading-states`](../openspec/specs/loading-states/spec.md) created with its Purpose (9 requirements, 12 scenarios)
 - **E2E run, 2026-12-02 (local, on request, ahead of the final verification):** `npx playwright test tests/req-014-loading-states.spec.ts`, **11 of 11 pass** on the fourth run. The earlier runs found:
   - two app defects, fixed:
     - the first skeleton row of every table was not drawn. `p-table` skips a row whose data is falsy, and the first row's item was `0`. That row carries the screen-reader label (BR-7), so tables were not announced. The fill rows now count from 1.

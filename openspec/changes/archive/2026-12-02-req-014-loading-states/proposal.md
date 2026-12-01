@@ -1,4 +1,4 @@
-Source: REQ-014 ([requirement](../../../requirements/REQ-014-loading-states/requirement.md), review status READY in round 3, signed 2026-11-29)
+Source: REQ-014 ([requirement](../../../../requirements/REQ-014-loading-states/requirement.md), review status READY in round 3, signed 2026-11-29)
 
 # Proposal: loading states (skeleton, failure and retry)
 

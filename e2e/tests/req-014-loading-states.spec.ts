@@ -1,5 +1,5 @@
 // REQ-014: loading states (skeleton while loading, result after loading, failure with Try again)
-// Plan: e2e/specs/req-014-loading-states.md · Spec change: openspec/changes/req-014-loading-states
+// Plan: e2e/specs/req-014-loading-states.md · Spec change: openspec/changes/archive/2026-12-02-req-014-loading-states
 // Every test is tagged with the requirement and the acceptance criterion it proves.
 // Written during delivery and run at the final verification before release (CLAUDE.md G4).
 // Loads are held with page.route so the loading state stays on screen while it is checked, then released.

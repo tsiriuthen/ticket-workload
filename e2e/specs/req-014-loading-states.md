@@ -2,7 +2,7 @@
 
 - **Source:**
   - requirement: [REQ-014](../../requirements/REQ-014-loading-states/requirement.md) v3, signed
-  - spec change: [`req-014-loading-states`](../../openspec/changes/req-014-loading-states/proposal.md), approved
+  - spec change: [`req-014-loading-states`](../../openspec/changes/archive/2026-12-02-req-014-loading-states/proposal.md), approved
 - **Suite:** `e2e/tests/req-014-loading-states.spec.ts`. Every test is tagged `@REQ-014 @AC-n`.
 - **Run:** the tests are **written now and run at the final verification before release** (CLAUDE.md G4):
 

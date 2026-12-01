@@ -9,6 +9,9 @@ import { SessionService, type Membership } from '../core/session.service';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import type { PackageOption } from './packages';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 /**
  * Create an organisation (REQ-001 BR-12 to BR-14, BR-16 to BR-19, AC-12 to AC-14). Name is required,
@@ -16,7 +19,7 @@ import type { PackageOption } from './packages';
  */
 @Component({
   selector: 'app-create-organization',
-  imports: [ButtonModule, InputTextModule, ReactiveFormsModule],
+  imports: [ButtonModule, InputTextModule, ReactiveFormsModule, SkeletonComponent, LoadFailedComponent],
   templateUrl: './create-organization.component.html',
 })
 export class CreateOrganizationComponent implements OnInit {
@@ -32,9 +35,14 @@ export class CreateOrganizationComponent implements OnInit {
 
   protected readonly form = inject(FormBuilder).nonNullable.group({ name: '', code: '', description: '', packageCode: '' });
 
+  /** The list of packages (REQ-014 BR-2). */
+  protected readonly view = loadable();
+
   async ngOnInit(): Promise<void> {
-    const r = await firstValueFrom(this.http.get<{ packages: PackageOption[] }>('/api/packages'));
-    this.packages.set(r.packages);
+    await this.view.load(
+      () => firstValueFrom(this.http.get<{ packages: PackageOption[] }>('/api/packages')),
+      (r) => this.packages.set(r.packages),
+    );
   }
 
   protected fieldError(field: string): string {

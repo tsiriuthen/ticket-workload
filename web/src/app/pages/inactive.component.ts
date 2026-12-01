@@ -5,6 +5,9 @@ import { firstValueFrom } from 'rxjs';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
 import { RoleBadgesComponent } from './role-badges.component';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 interface OwnMembership {
   roles: { employee: true; admin: boolean; executive: boolean };
@@ -17,12 +20,14 @@ interface OwnMembership {
  */
 @Component({
   selector: 'app-inactive',
-  imports: [RouterLink, RoleBadgesComponent],
+  imports: [RouterLink, RoleBadgesComponent, SkeletonComponent, LoadFailedComponent],
   template: `
     <section class="card narrow" data-testid="inactive-notice">
       <h1>{{ i18n.t('inactive.title') }}</h1>
       <p>{{ i18n.t('inactive.body') }} <strong>{{ session.organization()?.organizationName }}</strong></p>
-      @if (own(); as m) {
+      @if (view.loading()) { <app-skeleton fill="area" [lines]="1" testid="inactive-loading" /> }
+      @else if (view.failed()) { <app-load-failed [loader]="view" testid="inactive" /> }
+      @else if (own(); as m) {
         <p>{{ i18n.t('members.roles') }}: <app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" [inactive]="m.status === 'INACTIVE'" /></p>
       }
       <p class="muted">{{ i18n.t('inactive.hint') }}</p>
@@ -36,7 +41,13 @@ export class InactiveComponent implements OnInit {
   private readonly http = inject(HttpClient);
   protected readonly own = signal<OwnMembership | null>(null);
 
+  /** Own membership (REQ-014 BR-2). */
+  protected readonly view = loadable();
+
   async ngOnInit(): Promise<void> {
-    this.own.set(await firstValueFrom(this.http.get<OwnMembership>('/api/me/membership')));
+    await this.view.load(
+      () => firstValueFrom(this.http.get<OwnMembership>('/api/me/membership')),
+      (m) => this.own.set(m),
+    );
   }
 }

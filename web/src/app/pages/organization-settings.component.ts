@@ -7,14 +7,20 @@ import { InputTextModule } from 'primeng/inputtext';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 /** Organisation settings for admins: change the organisation code (REQ-001 v5 BR-21, REQ-004 BR-8a). */
 @Component({
   selector: 'app-organization-settings',
-  imports: [FormsModule, ButtonModule, InputTextModule],
+  imports: [FormsModule, ButtonModule, InputTextModule, SkeletonComponent, LoadFailedComponent],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('settings.title') }}</h1>
+      @if (view.loading()) { <app-skeleton fill="area" [lines]="3" testid="settings-loading" /> }
+      @else if (view.failed()) { <app-load-failed [loader]="view" testid="settings" /> }
+      @else {
       <form (ngSubmit)="save()" novalidate>
         <label>{{ i18n.t('settings.code') }}
           <input pInputText class="org-code-input" name="code" data-testid="settings-code" [(ngModel)]="code" maxlength="5" />
@@ -24,6 +30,7 @@ import { SessionService } from '../core/session.service';
         @if (saved()) { <p class="notice" data-testid="settings-saved">{{ i18n.t('settings.saved') }}</p> }
         <button pButton type="submit" data-testid="settings-save">{{ i18n.t('settings.save') }}</button>
       </form>
+      }
     </section>
   `,
 })
@@ -39,10 +46,15 @@ export class OrganizationSettingsComponent implements OnInit {
     return p ? this.i18n.code(p.kind, p.code) : '';
   });
 
+  /** The current code (REQ-014 BR-2). */
+  protected readonly view = loadable();
+
   async ngOnInit(): Promise<void> {
     const id = this.session.organization()?.organizationId;
-    const org = await firstValueFrom(this.http.get<{ code: string }>(`/api/organizations/${id}`));
-    this.code = org.code;
+    await this.view.load(
+      () => firstValueFrom(this.http.get<{ code: string }>(`/api/organizations/${id}`)),
+      (org) => (this.code = org.code),
+    );
   }
 
   protected async save(): Promise<void> {

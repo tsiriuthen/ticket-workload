@@ -8,7 +8,11 @@
       <strong>{{ i18n.t('notify.bell') }}</strong>
       <button type="button" class="link-button" data-testid="bell-read-all" [disabled]="bell.unread() === 0" (click)="bell.readAll()">{{ i18n.t('notify.readAll') }}</button>
     </div>
-    @if (bell.items().length === 0) {
+    @if (bell.view.loading()) {
+      <app-skeleton fill="area" [lines]="6" testid="notify-loading" />
+    } @else if (bell.view.failed()) {
+      <app-load-failed [loader]="bell.view" testid="notify" />
+    } @else if (bell.items().length === 0) {
       <p class="bell-empty" data-testid="bell-empty">{{ i18n.t('notify.empty') }}</p>
     } @else {
       <ul class="bell-list">
@@ -28,7 +32,11 @@
           </li>
         }
       </ul>
-      @if (bell.hasMore()) {
+      @if (bell.moreAsked() && bell.moreView.loading()) {
+        <app-skeleton fill="area" [lines]="1" testid="bell-more-loading" />
+      } @else if (bell.moreAsked() && bell.moreView.failed()) {
+        <app-load-failed [loader]="bell.moreView" testid="bell-more" />
+      } @else if (bell.hasMore()) {
         <button type="button" class="link-button bell-more" data-testid="bell-more" (click)="bell.loadMore()">{{ i18n.t('notify.more') }}</button>
       }
     }

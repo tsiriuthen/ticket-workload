@@ -4,6 +4,9 @@
   @if (notice()) { <p class="muted" data-testid="chart-notice">{{ notice() }}</p> }
   @if (error()) { <p class="error" data-testid="chart-error">{{ error() }}</p> }
 
+  @if (view.loading()) { <app-skeleton testid="chart-loading" /> }
+  @else if (view.failed()) { <app-load-failed [loader]="view" testid="chart" /> }
+  @else {
   @if (diagram().length) {
     <div class="diagram" aria-hidden="true">
       <p-organizationchart [value]="diagram()">
@@ -24,6 +27,7 @@
   <ul class="tree" data-testid="chart-tree">
     @for (t of tree(); track t.id) { <ng-container *ngTemplateOutlet="teamTpl; context: { $implicit: t }" /> }
   </ul>
+  }
 </section>
 <aside class="chart-side">
   @if (manager()) {
@@ -46,10 +50,14 @@
   }
   <section class="card" data-testid="no-team">
     <h2>{{ i18n.t('chart.noTeam') }}</h2>
+    @if (view.loading()) { <app-skeleton fill="area" [lines]="3" testid="no-team-loading" /> }
+    @else if (view.failed()) { <app-load-failed [loader]="view" testid="no-team" /> }
+    @else {
     @if (noTeam().length === 0) { <p class="muted">{{ i18n.t('chart.noTeamEmpty') }}</p> }
     <ul class="people">
       @for (m of noTeam(); track m.userId) { <ng-container *ngTemplateOutlet="memberTpl; context: { $implicit: m, showHead: true }" /> }
     </ul>
+    }
   </section>
 </aside>
 </div>

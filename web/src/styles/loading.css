@@ -1,0 +1,25 @@
+/* REQ-014 loading states: skeleton, failure block (design T2–T4, T6) */
+
+/* Skeleton lines for a page or a smaller part */
+.skeleton { display: block; width: 100%; }
+.skeleton__lines { display: grid; gap: 0; }
+.skeleton__line { display: flex; align-items: center; height: var(--skeleton-row-height); }
+.skeleton--area { min-height: 100%; }
+.skeleton--area .skeleton__lines { padding: var(--space-2) var(--space-3); }
+
+/* Skeleton rows inside a table body; the real header stays above them */
+.skeleton-row td { height: var(--skeleton-row-height); vertical-align: middle; }
+
+/* Failure in place of the body, with Try again */
+.load-failed {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-feedback-danger-text);
+}
+.load-failed .pi-exclamation-circle { font-size: var(--text-lg); }
+.card > .load-failed, .load-failed.card { background: var(--color-bg-surface); }
+
+/* Small screens behave the same (BR-14); keep the block readable */
+@media (max-width: 640px) {
+  .load-failed { flex-direction: column; text-align: center; }
+}

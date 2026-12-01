@@ -12,6 +12,9 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 import { OverloadWarningComponent } from './overload-warning.component';
 import type { MemberOption } from './projects.model';
 import {
@@ -66,7 +69,7 @@ interface ChartMember {
  */
 @Component({
   selector: 'app-task-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, OverloadWarningComponent],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, OverloadWarningComponent, SkeletonComponent, LoadFailedComponent],
   templateUrl: './task-detail.component.html',
 })
 export class TaskDetailComponent {
@@ -101,6 +104,16 @@ export class TaskDetailComponent {
   protected readonly dialog = signal<{ action: TicketAction; ticket: TicketDetail } | null>(null);
   protected readonly editing = signal(false);
   protected readonly revision = signal<Revision | null>(null);
+  /** The revision number asked for; its dialog opens at once and shows the skeleton while it loads (REQ-014 S3). */
+  protected readonly revisionAsked = signal<number | null>(null);
+
+  /** The Task, its Tickets and history load as one part; reloads after an action show the skeleton (REQ-014 BR-2, BR-12). */
+  protected readonly view = loadable();
+  /** People lists in the step dialog (transfer, reassign) and the add-assignees dialog, and an old revision (REQ-014 S3). */
+  protected readonly transferView = loadable();
+  protected readonly reassignView = loadable();
+  protected readonly addView = loadable();
+  protected readonly revisionView = loadable();
   protected stepDraft = { hours: 0, minutes: 0, reason: '', userId: null as string | null, solution: '', note: '' };
   /** Same-team members for a transfer (REQ-006 BR-10); filled when the Transfer dialog opens. */
   protected readonly teammates = signal<{ label: string; value: string }[]>([]);
@@ -136,19 +149,30 @@ export class TaskDetailComponent {
     });
   }
 
-  private async reload(): Promise<void> {
-    try {
-      const r = await firstValueFrom(
-        this.http.get<{ task: TaskDetail; tickets: TicketDetail[]; history: TaskHistoryEntry[]; people: Record<string, string> }>(`/api/tasks/${this.id()}`),
-      );
-      this.task.set(r.task);
-      this.tickets.set(r.tickets);
-      this.history.set(r.history);
-      this.people.set(r.people);
-    } catch (err) {
-      if (apiError(err).code === 'TASK_NOT_FOUND') this.notFound.set(true);
-      else throw err;
-    }
+  private reload(): Promise<void> {
+    return this.view.load(
+      async () => {
+        try {
+          return await firstValueFrom(
+            this.http.get<{ task: TaskDetail; tickets: TicketDetail[]; history: TaskHistoryEntry[]; people: Record<string, string> }>(`/api/tasks/${this.id()}`),
+          );
+        } catch (err) {
+          if (apiError(err).code === 'TASK_NOT_FOUND') return null;
+          throw err;
+        }
+      },
+      (r) => {
+        if (!r) {
+          this.task.set(null);
+          this.notFound.set(true);
+          return;
+        }
+        this.task.set(r.task);
+        this.tickets.set(r.tickets);
+        this.history.set(r.history);
+        this.people.set(r.people);
+      },
+    );
   }
 
   protected duration(minutes: number | null): string {
@@ -199,14 +223,18 @@ export class TaskDetailComponent {
       solution: '',
       note: '',
     };
-    if (action === 'REQUEST_TRANSFER') await this.loadTeammates(ticket.assignee.userId);
     this.taskDraft = { title: t.title, details: t.details, priority: t.priority, dueAt: isoToLocal(t.dueAt) };
-    if (action === 'REASSIGN' && this.members().length === 0) {
-      this.members.set((await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'))).members);
-    }
     this.errorCode.set(null);
     this.fieldCodes.set({});
     this.dialog.set({ action, ticket });
+    if (action === 'REQUEST_TRANSFER') await this.loadTeammates(ticket.assignee.userId);
+    // each list keeps its own state, so a list loaded once is not loaded again (REQ-014 S3)
+    if (action === 'REASSIGN' && !this.reassignView.ready()) {
+      await this.reassignView.load(
+        () => firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members')),
+        (r) => this.members.set(r.members),
+      );
+    }
   }
 
   /** The body sent for a dialog action; a resend sends only the fields that changed, so no edit means no revision. */
@@ -249,14 +277,18 @@ export class TaskDetailComponent {
     );
   }
 
-  private async loadTeammates(assigneeId: string): Promise<void> {
-    const chart = await firstValueFrom(this.http.get<{ members: ChartMember[] }>('/api/org-chart'));
-    const mine = chart.members.find((m) => m.userId === assigneeId)?.teamId ?? null;
-    const requester = this.task()?.requester.userId;
-    this.teammates.set(
-      mine === null
-        ? []
-        : chart.members.filter((m) => m.teamId === mine && m.userId !== assigneeId && m.userId !== requester).map((m) => ({ label: `${m.name} (${m.email})`, value: m.userId })),
+  private loadTeammates(assigneeId: string): Promise<void> {
+    return this.transferView.load(
+      () => firstValueFrom(this.http.get<{ members: ChartMember[] }>('/api/org-chart')),
+      (chart) => {
+        const mine = chart.members.find((m) => m.userId === assigneeId)?.teamId ?? null;
+        const requester = this.task()?.requester.userId;
+        this.teammates.set(
+          mine === null
+            ? []
+            : chart.members.filter((m) => m.teamId === mine && m.userId !== assigneeId && m.userId !== requester).map((m) => ({ label: `${m.name} (${m.email})`, value: m.userId })),
+        );
+      },
     );
   }
 
@@ -276,12 +308,15 @@ export class TaskDetailComponent {
   }
 
   protected async openAdd(): Promise<void> {
-    if (this.members().length === 0) {
-      this.members.set((await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'))).members);
-    }
     this.addDraft = [];
     this.errorCode.set(null);
     this.adding.set(true);
+    if (!this.addView.ready()) {
+      await this.addView.load(
+        () => firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members')),
+        (r) => this.members.set(r.members),
+      );
+    }
   }
 
   protected saveAdd(): Promise<void> {
@@ -310,8 +345,17 @@ export class TaskDetailComponent {
   }
 
   protected async showRevision(n: number): Promise<void> {
-    const r = await firstValueFrom(this.http.get<{ revision: Revision }>(`/api/tasks/${this.id()}/revisions/${n}`));
-    this.revision.set(r.revision);
+    this.revision.set(null);
+    this.revisionAsked.set(n);
+    await this.revisionView.load(
+      () => firstValueFrom(this.http.get<{ revision: Revision }>(`/api/tasks/${this.id()}/revisions/${n}`)),
+      (r) => this.revision.set(r.revision),
+    );
+  }
+
+  protected closeRevision(): void {
+    this.revisionAsked.set(null);
+    this.revision.set(null);
   }
 
   protected revisionsBefore(): number[] {

@@ -7,6 +7,9 @@ import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { I18nService } from '../core/i18n.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { FillRowsDirective, SkeletonRowComponent } from './table-skeleton';
 import { NewTaskDialogComponent } from './new-task-dialog.component';
 import { PRIORITY_SEVERITY, TASK_SEVERITY, TICKET_SEVERITY, type ListItem } from './tasks.model';
 
@@ -16,7 +19,7 @@ import { PRIORITY_SEVERITY, TASK_SEVERITY, TICKET_SEVERITY, type ListItem } from
  */
 @Component({
   selector: 'app-task-list',
-  imports: [DatePipe, RouterLink, ButtonModule, TableModule, TagModule, NewTaskDialogComponent],
+  imports: [DatePipe, RouterLink, ButtonModule, TableModule, TagModule, NewTaskDialogComponent, FillRowsDirective, SkeletonRowComponent, LoadFailedComponent],
   templateUrl: './task-list.component.html',
 })
 export class TaskListComponent implements OnInit {
@@ -25,7 +28,9 @@ export class TaskListComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  protected readonly items = signal<ListItem[] | null>(null);
+  protected readonly items = signal<ListItem[]>([]);
+  /** Loading, ready or failed (REQ-014). */
+  protected readonly view = loadable();
   protected readonly creating = signal(false);
 
   protected readonly ticketSeverity = (s: string) => TICKET_SEVERITY[s as keyof typeof TICKET_SEVERITY];
@@ -33,8 +38,10 @@ export class TaskListComponent implements OnInit {
   protected readonly prioritySeverity = (s: string) => PRIORITY_SEVERITY[s as keyof typeof PRIORITY_SEVERITY];
 
   async ngOnInit(): Promise<void> {
-    const r = await firstValueFrom(this.http.get<{ items: ListItem[] }>(`/api/me/${this.which()}`));
-    this.items.set(r.items);
+    await this.view.load(
+      () => firstValueFrom(this.http.get<{ items: ListItem[] }>(`/api/me/${this.which()}`)),
+      (r) => this.items.set(r.items),
+    );
   }
 
   protected async opened(taskId: string): Promise<void> {

@@ -3,7 +3,7 @@
 Do not start before `proposal.md` has `Approved-by:` filled in (G2). The tasks follow the SA proposals S1–S4 and the technical proposals T1–T6 in `design.md`. If G2 decides any of them differently, update this file first.
 
 ## 1. api/
-- [ ] 1.1 No API change. Confirm at the end that `git diff develop -- api/` is empty and the architecture test still passes in CI
+- [x] 1.1 No API change. Confirm at the end that `git diff develop -- api/` is empty and the architecture test still passes in CI. Done 2026-12-02: the merge into `develop` (e822880) changes nothing under `api/`, and the api job passed in CI [run 46713734372](https://github.com/tsiriuthen/ticket-workload/actions/runs/46713734372)
 
 ## 2. web/ shared pieces
 - [x] 2.1 `core/loadable.ts` (T1):
@@ -93,4 +93,4 @@ Each part keeps its title and frame, shows a skeleton that fills its area, and s
 
 ## 7. Gate checks
 - [x] 7.1 `openspec validate --all --strict` passes. `summary.th.md` is still in step with `specs/` and `design.md`
-- [ ] 7.2 CI is green on `develop` after merge: specs and API tests (G3). CI has no web job today, so the web build (green locally) and web unit tests (14 pass locally) are not in CI
+- [x] 7.2 CI is green on `develop` after merge: specs and API tests (G3). Done 2026-12-02: [run 46713734372](https://github.com/tsiriuthen/ticket-workload/actions/runs/46713734372) on e822880, specs and api both pass. CI has no web job today, so the web build (green locally) and web unit tests (14 pass locally) are not in CI

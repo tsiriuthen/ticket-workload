@@ -442,7 +442,16 @@ Also checked:
   - web unit tests: 14 pass, 9 of them new for REQ-014
   - CI not yet run on this branch
   - the UI has not been checked by hand yet
-- **Gate:** G3 is pending CI on `develop`. For G4, every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-014-loading-states.md`](../e2e/specs/req-014-loading-states.md). The suite of 11 tests is **written, not run**; it runs at the next final verification.
+- **Gate:** G3 is pending CI on `develop`. For G4, every AC has a tagged Playwright test and a plan entry in [`e2e/specs/req-014-loading-states.md`](../e2e/specs/req-014-loading-states.md).
+- **E2E run, 2026-12-02 (local, on request, ahead of the final verification):** `npx playwright test tests/req-014-loading-states.spec.ts`, **11 of 11 pass** on the fourth run. The earlier runs found:
+  - two app defects, fixed:
+    - the first skeleton row of every table was not drawn. `p-table` skips a row whose data is falsy, and the first row's item was `0`. That row carries the screen-reader label (BR-7), so tables were not announced. The fill rows now count from 1.
+    - page skeletons stopped about halfway down the view (BR-4). `p-skeleton` sets its own inline height, which overrode the 48 px line height. Each line is now wrapped in `.skeleton__line`.
+  - two locator fixes, with the assertions unchanged:
+    - `statusOf()` finds `role="status"` both on a part skeleton itself and inside a table's first row
+    - AC-5 checks the project list on screen after loading. The Archive tab shares the `projects-empty` test id and rightly shows that it is empty.
+  - failures from a slow database at start-up: transactions over Prisma's 5 s limit during test setup. They were not repeated in later runs.
+- **Not run:** the rest of the e2e suite (REQ-001 to REQ-013). It still runs in full at the final verification before release.
 
 Code paths are relative to `web/src/app/`.
 - **Tests:**
@@ -457,17 +466,17 @@ Code paths are relative to `web/src/app/`.
 
 | AC | Spec (loading-states › …) | Code | Unit test | E2E test | Result |
 | --- | --- | --- | --- | --- | --- |
-| AC-1 | Skeleton while loading › frame and skeleton at once | `FillRowsDirective`, `SkeletonRowComponent` · `task-list` | – | `@AC-1` | e2e not run |
-| AC-2 | Result after loading › data replaces the skeleton | `LoadRunner.load` (ready) | unit `[AC-2]` | `@AC-2` | unit pass · e2e not run |
-| AC-3 | Result after loading › empty message | `view.ready()` before the empty message in each part | – | `@AC-3` | e2e not run |
-| AC-4 | Parts › each table | `task-list`, `dashboard`, `members`, `projects`, `project-detail` (Task table) | – | `@AC-4` | e2e not run |
-| AC-5 | Skeleton while loading › Projects never flash empty | `projects` empty only when `view.ready()` | – | `@AC-5` | e2e not run |
-| AC-6 | Loading is announced | `role="status"` with `loading.label` | – | `@AC-6` | e2e not run |
-| AC-7 | Load failure and retry | `LoadRunner` failed and `retry()` · `LoadFailedComponent` | unit `[AC-7]` | `@AC-7` | unit pass · e2e not run |
-| AC-8 | Reload after an action | `members`, `member-detail` reload through `view.load` | unit `[AC-8]` | `@AC-8` | unit pass · e2e not run |
-| AC-9 | Small screens | same components; `loading.css` small-screen rule | – | `@AC-9` | e2e not run |
-| AC-10 | Parts › every other part | `SkeletonComponent` in every part of BR-2 and S3 | – | `@AC-10` | e2e not run |
-| AC-11 | Live updates | `NotificationsService.load` merges with `mergeNewest`; only `firstLoad` uses `view` | unit `[AC-11]` | `@AC-11` | unit pass · e2e not run |
+| AC-1 | Skeleton while loading › frame and skeleton at once | `FillRowsDirective`, `SkeletonRowComponent` · `task-list` | – | `@AC-1` | e2e pass |
+| AC-2 | Result after loading › data replaces the skeleton | `LoadRunner.load` (ready) | unit `[AC-2]` | `@AC-2` | unit pass · e2e pass |
+| AC-3 | Result after loading › empty message | `view.ready()` before the empty message in each part | – | `@AC-3` | e2e pass |
+| AC-4 | Parts › each table | `task-list`, `dashboard`, `members`, `projects`, `project-detail` (Task table) | – | `@AC-4` | e2e pass |
+| AC-5 | Skeleton while loading › Projects never flash empty | `projects` empty only when `view.ready()` | – | `@AC-5` | e2e pass |
+| AC-6 | Loading is announced | `role="status"` with `loading.label` | – | `@AC-6` | e2e pass |
+| AC-7 | Load failure and retry | `LoadRunner` failed and `retry()` · `LoadFailedComponent` | unit `[AC-7]` | `@AC-7` | unit pass · e2e pass |
+| AC-8 | Reload after an action | `members`, `member-detail` reload through `view.load` | unit `[AC-8]` | `@AC-8` | unit pass · e2e pass |
+| AC-9 | Small screens | same components; `loading.css` small-screen rule | – | `@AC-9` | e2e pass |
+| AC-10 | Parts › every other part | `SkeletonComponent` in every part of BR-2 and S3 | – | `@AC-10` | e2e pass |
+| AC-11 | Live updates | `NotificationsService.load` merges with `mergeNewest`; only `firstLoad` uses `view` | unit `[AC-11]` | `@AC-11` | unit pass · e2e pass |
 
 Also checked:
 - **Parts in S3:**

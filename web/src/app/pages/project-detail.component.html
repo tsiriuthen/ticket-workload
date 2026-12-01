@@ -85,7 +85,7 @@
         <table class="simple-table" data-testid="project-tasks-table" appFillRows #fill="fillRows">
           <thead><tr><th>{{ i18n.t('members.name') }}</th><th class="num-cell">{{ i18n.t('workload.hoursInProject') }}</th><th class="num-cell">{{ i18n.t('workload.days') }}</th><th>{{ i18n.t('workload.level') }}</th></tr></thead>
           <tbody>
-            @for (r of fill.rows(); track r) { <tr appSkeletonRow [cols]="4" [first]="r === 0" testid="project-tasks-loading"></tr> }
+            @for (r of fill.rows(); track r) { <tr appSkeletonRow [cols]="4" [first]="$first" testid="project-tasks-loading"></tr> }
           </tbody>
         </table>
       }

@@ -51,6 +51,12 @@ async function expectFillsView(page: Page, last: Locator) {
 
 const skeletonRows = (page: Page, table: Locator) => table.locator('tr.skeleton-row');
 
+/**
+ * The live region of a skeleton (BR-7). A part skeleton (`app-skeleton`) is itself the `role="status"` element;
+ * a table's first skeleton row holds it in a cell. getByRole searches descendants only, so match both.
+ */
+const statusOf = (page: Page, skeleton: Locator) => skeleton.and(page.getByRole('status')).or(skeleton.getByRole('status'));
+
 async function setLang(page: Page, lang: 'th' | 'en') {
   await page.evaluate((l) => localStorage.setItem('tw.lang', l), lang);
 }
@@ -140,7 +146,8 @@ test.describe('REQ-014 loading states', { tag: '@REQ-014' }, () => {
     await expect(page.getByTestId('projects-empty')).toHaveCount(0);
     release();
     await expect(page.getByRole('tabpanel').getByRole('row').nth(1)).toBeVisible(WAIT);
-    await expect(page.getByTestId('projects-empty')).toHaveCount(0);
+    // after loading, the Archive tab rightly says it is empty (same test id); check the project list on screen
+    await expect(page.getByRole('tabpanel').getByTestId('projects-empty')).toHaveCount(0);
   });
 
   test('a screen reader hears "กำลังโหลด" in Thai and "Loading" in English', { tag: '@AC-6' }, async ({ page }) => {
@@ -148,13 +155,13 @@ test.describe('REQ-014 loading states', { tag: '@REQ-014' }, () => {
     await enter(page, s.b1, s.org);
     let release = await hold(page, '**/api/me/todo');
     await page.goto('/todo');
-    await expect(page.getByTestId('todo-loading').getByRole('status')).toHaveText('กำลังโหลด');
+    await expect(statusOf(page, page.getByTestId('todo-loading'))).toHaveText('กำลังโหลด');
     release();
 
     await setLang(page, 'en');
     release = await hold(page, '**/api/me/todo');
     await page.reload();
-    await expect(page.getByTestId('todo-loading').getByRole('status')).toHaveText('Loading');
+    await expect(statusOf(page, page.getByTestId('todo-loading'))).toHaveText('Loading');
     release();
     await setLang(page, 'th');
   });
@@ -241,7 +248,7 @@ test.describe('REQ-014 loading states', { tag: '@REQ-014' }, () => {
         await page.goto(p.url);
         const skeleton = page.getByTestId(p.loading);
         await expect(skeleton).toBeVisible();
-        await expect(skeleton.getByRole('status')).toHaveText('กำลังโหลด');
+        await expect(statusOf(page, skeleton)).toHaveText('กำลังโหลด');
         if (p.empty) await expect(page.getByTestId(p.empty)).toHaveCount(0);
         if (p.fills) await expectFillsView(page, skeleton.locator('p-skeleton').last());
         release();

@@ -20,7 +20,8 @@ export const SKELETON_ROW_PX = 48;
       <span class="sr-only">{{ i18n.t('loading.label') }}</span>
       <div class="skeleton__lines" aria-hidden="true">
         @for (i of lineList(); track i) {
-          <p-skeleton [width]="i % 3 === 2 ? '60%' : '100%'" height="1.25rem" />
+          <!-- the wrapper holds the row height; p-skeleton sets its own inline height (BR-4) -->
+          <div class="skeleton__line"><p-skeleton [width]="i % 3 === 2 ? '60%' : '100%'" height="1.25rem" /></div>
         }
       </div>
     </div>

@@ -77,4 +77,4 @@ People cannot tell "loading" from "no data", and the page jumps when the data ap
 - Paging or loading more while scrolling *(สรุปของทีม)*
 - A message when loading takes long (R31-Q5)
 
-Approved-by:
+Approved-by: Tarathep Siriuthen (SA, Tech lead) 2026-12-01

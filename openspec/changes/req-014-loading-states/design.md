@@ -2,6 +2,8 @@
 
 Choices marked **(proposal)** are not dictated by the requirement. The tech lead accepts or changes them at G2, and the SA answers the questions at the end. See [proposal.md](proposal.md) for why, and [specs/loading-states/spec.md](specs/loading-states/spec.md) for the behaviour.
 
+**G2 review, 2026-12-01:** approved as proposed. The tech lead accepted T1–T6 and the SA accepted S1–S4 as proposed (see the end of this file).
+
 ## Context
 - **Web only.** The API, tables, row-level security and events do not change. No module boundary is touched, and no migration is needed.
 - **What the pages do today (web v1.0.0):**
@@ -123,3 +125,14 @@ Loads found that the BR-2 list does not name are covered by question S3.
 | S2 | "Load more" (older notifications at the bottom of the bell) is a load the user asks for, but it adds to a list already shown. Skeleton for the whole panel, a skeleton row at the bottom, or none? | A skeleton row at the bottom, under the items already shown. The list stays (as in BR-13), and the user still sees that loading is happening (BR-3). |
 | S3 | These loads are not named in BR-2, but BR-2 says "every part that loads data": the no-organisation page (invitations), the people lists in the transfer, reassign and add-helper dialogs on Task detail, the people list in Project detail's positions dialog, and an old revision on Task detail. Do they follow the same rules? | Yes, all of them, by "every part" and "new screens follow the same rule". |
 | S4 | When a live update fails (the bell refetch after an event), should the user see the failure message? | No. The existing list stays, as today, and the next event or reconnect tries again. Only the first load shows the failure block. |
+
+## Decisions at G2 review (2026-12-01)
+Answered by Tarathep Siriuthen (SA, Tech lead) in the session chat on 2026-12-01 and recorded here by Claude.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| T1–T6 | Technical proposals in this file | All accepted as proposed |
+| S1 | Bell reload after reconnect | As proposed: a live update, no skeleton |
+| S2 | "Show more" in the bell | As proposed: one skeleton row under the list; the list stays |
+| S3 | Loads not named in BR-2 | As proposed: all of them follow the same rules |
+| S4 | A failed live refetch | As proposed: no message; the list stays; only the first load shows the failure block |

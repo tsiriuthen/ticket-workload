@@ -4,8 +4,12 @@
     @if (error()) { <p class="error" data-testid="new-task-error">{{ error() }}</p> }
     @if (!projectId()) {
       <label>{{ i18n.t('tasks.project') }}
+        @if (view.loading()) { <app-skeleton fill="area" [lines]="1" testid="new-task-project-loading" /> }
+        @else if (view.failed()) { <app-load-failed [loader]="view" testid="new-task-project" /> }
+        @else {
         <p-select name="projectId" data-testid="new-task-project" [options]="projects()" optionLabel="label" optionValue="value"
           [(ngModel)]="draft.projectId" [placeholder]="i18n.t('tasks.chooseProject')" [filter]="true" appendTo="body" fluid />
+        }
       </label>
       @if (fieldError('projectId'); as e) { <p class="field-error">{{ e }}</p> }
     }
@@ -22,8 +26,12 @@
     </div>
     @if (fieldError('dueAt'); as e) { <p class="field-error" data-testid="new-task-due-error">{{ e }}</p> }
     <label>{{ i18n.t('tasks.assignees') }}
+      @if (view.loading()) { <app-skeleton fill="area" [lines]="1" testid="new-task-assignees-loading" /> }
+      @else if (view.failed()) { <app-load-failed [loader]="view" testid="new-task-assignees" /> }
+      @else {
       <p-multiselect name="assignees" data-testid="new-task-assignees" [options]="people()" optionLabel="label" optionValue="value"
         [(ngModel)]="draft.assigneeUserIds" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
+      }
     </label>
     <app-overload-warning [userIds]="draft.assigneeUserIds" [names]="names()" />
     <div class="dialog-actions">

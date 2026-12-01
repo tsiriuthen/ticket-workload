@@ -5,6 +5,8 @@ import { PopoverModule, type Popover } from 'primeng/popover';
 import { I18nService } from '../core/i18n.service';
 import type { MessageKey } from '../core/messages';
 import { NotificationsService, type AppNotification } from '../core/notifications.service';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 /** Ticket steps with their own sentence; any other step uses the general one with the step's name (REQ-008 BR-14). */
 const STEP_SENTENCE: Partial<Record<string, MessageKey>> = {
@@ -27,7 +29,7 @@ const POSITION: Record<string, MessageKey> = { OWNER: 'projects.owner', MANAGER:
  */
 @Component({
   selector: 'app-notification-bell',
-  imports: [DatePipe, PopoverModule],
+  imports: [DatePipe, PopoverModule, SkeletonComponent, LoadFailedComponent],
   templateUrl: './notification-bell.component.html',
 })
 export class NotificationBellComponent {

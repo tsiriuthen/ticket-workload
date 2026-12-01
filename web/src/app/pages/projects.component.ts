@@ -14,6 +14,10 @@ import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService } from '../core/session.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
+import { FillRowsDirective, SkeletonRowComponent } from './table-skeleton';
 import { STATUS_SEVERITY, type MemberOption, type Project } from './projects.model';
 
 /**
@@ -22,7 +26,7 @@ import { STATUS_SEVERITY, type MemberOption, type Project } from './projects.mod
  */
 @Component({
   selector: 'app-projects',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, ButtonModule, DialogModule, InputTextModule, SelectModule, TableModule, TabsModule, TagModule],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, ButtonModule, DialogModule, InputTextModule, SelectModule, TableModule, TabsModule, TagModule, FillRowsDirective, SkeletonRowComponent, SkeletonComponent, LoadFailedComponent],
   templateUrl: './projects.component.html',
 })
 export class ProjectsComponent implements OnInit {
@@ -37,6 +41,9 @@ export class ProjectsComponent implements OnInit {
   protected readonly projects = signal<Project[]>([]);
   protected readonly archived = signal<Project[]>([]);
   protected readonly members = signal<MemberOption[]>([]);
+  /** Both tabs load as one part (REQ-014 BR-1, design T1); the owner list in the create dialog is its own part (S3). */
+  protected readonly view = loadable();
+  protected readonly ownersView = loadable();
   protected readonly canCreate = computed(() => isManager(this.session.organization()));
   protected readonly ownerOptions = computed(() =>
     this.members()
@@ -55,13 +62,18 @@ export class ProjectsComponent implements OnInit {
     await this.reload();
   }
 
-  private async reload(): Promise<void> {
-    const [list, arch] = await Promise.all([
-      firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects')),
-      firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects?archived=true')),
-    ]);
-    this.projects.set(list.projects);
-    this.archived.set(arch.projects);
+  private reload(): Promise<void> {
+    return this.view.load(
+      () =>
+        Promise.all([
+          firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects')),
+          firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects?archived=true')),
+        ]),
+      ([list, arch]) => {
+        this.projects.set(list.projects);
+        this.archived.set(arch.projects);
+      },
+    );
   }
 
   protected fieldError(field: string): string {
@@ -73,11 +85,13 @@ export class ProjectsComponent implements OnInit {
     this.draft = { name: '', startDate: '', ownerUserId: null, description: '', code: '' };
     this.fieldCodes.set({});
     this.errorCode.set(null);
-    if (this.members().length === 0) {
-      const r = await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'));
-      this.members.set(r.members);
-    }
     this.creating.set(true);
+    if (!this.ownersView.ready()) {
+      await this.ownersView.load(
+        () => firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members')),
+        (r) => this.members.set(r.members),
+      );
+    }
   }
 
   protected async create(): Promise<void> {

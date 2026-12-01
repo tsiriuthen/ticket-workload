@@ -5,8 +5,7 @@
   </div>
 </div>
 
-@if (rows(); as list) {
-  <p-table class="card workload-table" [value]="list" data-testid="dashboard-table" [tableStyle]="{ 'min-width': '40rem' }">
+<p-table appFillRows #fill="fillRows" class="card workload-table" [value]="$any(view.loading() ? fill.rows() : view.failed() ? [] : rows())" data-testid="dashboard-table" [tableStyle]="{ 'min-width': '40rem' }">
     <ng-template #header>
       <tr>
         <th>{{ i18n.t('members.name') }}</th>
@@ -17,7 +16,10 @@
         <th>{{ i18n.t('workload.level') }}</th>
       </tr>
     </ng-template>
-    <ng-template #body let-r>
+    <ng-template #body let-r let-i="rowIndex">
+      @if (view.loading()) {
+        <tr appSkeletonRow [cols]="6" [first]="i === 0" testid="dashboard-loading"></tr>
+      } @else {
       <tr [attr.data-testid]="'dash-' + r.userId">
         <td><a [routerLink]="['/members', r.userId]" [attr.data-testid]="'dash-open-' + r.userId">{{ r.name }}</a></td>
         <td>{{ r.team?.name ?? '—' }}</td>
@@ -26,6 +28,9 @@
         <td class="num-cell">{{ r.hoursPerDay }}</td>
         <td><p-tag [value]="i18n.t($any('level.' + r.level))" [severity]="severity(r.level)" [attr.data-testid]="'dash-level-' + r.userId" /></td>
       </tr>
+      }
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="6"><app-load-failed [loader]="view" testid="dashboard" /></td></tr>
     </ng-template>
   </p-table>
-}

@@ -14,6 +14,8 @@
 
     <fieldset class="packages">
       <legend>{{ i18n.t('create.package') }}</legend>
+      @if (view.loading()) { <app-skeleton fill="area" [lines]="3" testid="packages-loading" /> }
+      @else if (view.failed()) { <app-load-failed [loader]="view" testid="packages" /> }
       @for (p of packages(); track p.code) {
         <label>
           <input type="radio" formControlName="packageCode" [value]="p.code" [attr.data-testid]="'package-' + p.code" />

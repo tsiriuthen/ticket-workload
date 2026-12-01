@@ -13,19 +13,19 @@
     </p-tablist>
     <p-tabpanels>
       <p-tabpanel value="list">
-        <ng-container *ngTemplateOutlet="table; context: { $implicit: projects(), empty: i18n.t('projects.empty') }" />
+        <ng-container *ngTemplateOutlet="table; context: { $implicit: projects(), empty: i18n.t('projects.empty'), part: 'projects' }" />
       </p-tabpanel>
       <p-tabpanel value="archive">
-        <ng-container *ngTemplateOutlet="table; context: { $implicit: archived(), empty: i18n.t('projects.archiveEmpty') }" />
+        <ng-container *ngTemplateOutlet="table; context: { $implicit: archived(), empty: i18n.t('projects.archiveEmpty'), part: 'projects-archive' }" />
       </p-tabpanel>
     </p-tabpanels>
   </p-tabs>
 </section>
 
-<ng-template #table let-rows let-empty="empty">
-  @if (rows.length === 0) { <p class="muted" data-testid="projects-empty">{{ empty }}</p> }
+<ng-template #table let-rows let-empty="empty" let-part="part">
+  @if (view.ready() && rows.length === 0) { <p class="muted" data-testid="projects-empty">{{ empty }}</p> }
   @else {
-    <p-table [value]="rows" dataKey="id" styleClass="projects-table" [tableStyle]="{ 'min-width': '52rem' }">
+    <p-table appFillRows #fill="fillRows" [value]="$any(view.loading() ? fill.rows() : view.failed() ? [] : rows)" dataKey="id" styleClass="projects-table" [tableStyle]="{ 'min-width': '52rem' }">
       <ng-template #header>
         <tr>
           <th pSortableColumn="code">{{ i18n.t('projects.code') }} <p-sortIcon field="code" /></th>
@@ -35,7 +35,10 @@
           <th pSortableColumn="startDate">{{ i18n.t('projects.startDate') }} <p-sortIcon field="startDate" /></th>
         </tr>
       </ng-template>
-      <ng-template #body let-p>
+      <ng-template #body let-p let-i="rowIndex">
+        @if (view.loading()) {
+          <tr appSkeletonRow [cols]="5" [first]="i === 0" [testid]="part + '-loading'"></tr>
+        } @else {
         <tr [attr.data-testid]="'project-' + p.code">
           <td class="mono">{{ p.code }}</td>
           <td><a [routerLink]="['/projects', p.id]" [attr.data-testid]="'open-' + p.code">{{ p.name }}</a></td>
@@ -46,6 +49,10 @@
           </td>
           <td>{{ p.startDate }}</td>
         </tr>
+        }
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="5"><app-load-failed [loader]="view" [testid]="part" /></td></tr>
       </ng-template>
     </p-table>
   }
@@ -60,8 +67,12 @@
     <label>{{ i18n.t('projects.startDate') }} <input pInputText type="date" name="startDate" data-testid="project-start" [(ngModel)]="draft.startDate" /></label>
     @if (fieldError('startDate'); as e) { <p class="field-error" data-testid="error-project-start">{{ e }}</p> }
     <label>{{ i18n.t('projects.owner') }}
+      @if (ownersView.loading()) { <app-skeleton fill="area" [lines]="1" testid="project-owner-loading" /> }
+      @else if (ownersView.failed()) { <app-load-failed [loader]="ownersView" testid="project-owner" /> }
+      @else {
       <p-select name="owner" data-testid="project-owner" [options]="ownerOptions()" optionLabel="label" optionValue="value"
         [(ngModel)]="draft.ownerUserId" [placeholder]="i18n.t('projects.chooseOwner')" [filter]="true" appendTo="body" fluid />
+      }
     </label>
     @if (fieldError('ownerUserId'); as e) { <p class="field-error" data-testid="error-project-owner">{{ e }}</p> }
     <label>{{ i18n.t('projects.description') }} <textarea name="description" rows="3" data-testid="project-description" [(ngModel)]="draft.description"></textarea></label>

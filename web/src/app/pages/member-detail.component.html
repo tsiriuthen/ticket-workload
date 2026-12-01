@@ -2,7 +2,11 @@
 
 @if (notFound()) { <p class="error card" data-testid="member-not-found">{{ i18n.t('error.MEMBER_NOT_FOUND') }}</p> }
 
-@if (member(); as m) {
+@if (view.loading()) {
+  <app-skeleton testid="member-loading" />
+} @else if (view.failed()) {
+  <section class="card"><app-load-failed [loader]="view" testid="member" /></section>
+} @else if (member(); as m) {
   <div class="page-head">
     <span class="person-cell"><span class="avatar avatar--lg" aria-hidden="true">{{ initialsOf(m.name) }}</span>
       <span><h1 data-testid="member-name">{{ m.name }}</h1><app-role-badges [admin]="m.roles.admin" [executive]="m.roles.executive" /></span></span>

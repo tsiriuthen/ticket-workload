@@ -35,7 +35,7 @@ Choices marked **(proposal)** are not dictated by the requirement. The tech lead
   - `load(fn)`: sets `loading`, runs `fn`, then sets `ready` or `failed`
   - `retry()`: runs the last `fn` again
 - **Empty is decided by the part:** "empty" is still decided by each part from its data, because each part already has its own empty message (BR-10).
-- **One state per part:** a part that needs several requests (Members, Project detail, Task detail, Usage status) loads them under one `load`. Any failure makes the whole part `failed`, and Try again reloads all of it.
+- **One state per part:** a part that needs several requests (Members, Usage status, choose organisation, the new Task dialog lists) loads them under one `load`. Any failure makes the whole part `failed`, and Try again reloads all of it. Project detail is two parts: details and history, and its Task table (BR-1), which keeps its own header and skeleton rows.
 - **Stale answers:** a newer `load` drops the answer of an older one. The overload warning already does this with a counter.
 - **Alternatives:**
   - *An HTTP interceptor with a global loading flag.* Rejected: it cannot tell which part is loading. It would also show a skeleton for mutations and for the bell's live reloads.
@@ -90,7 +90,8 @@ Choices marked **(proposal)** are not dictated by the requirement. The tech lead
 | Dashboard | `dashboard` | `/api/workload/team` |
 | Members | `members` | `/api/members`, `/api/org-chart`, `/api/invitations` |
 | Projects (both tabs) | `projects` | `/api/projects`, `/api/projects?archived=true` |
-| Project detail (details, history, Task table) | `project-detail` | `/api/projects/{id}`, `/api/workload/projects/{id}` |
+| Project detail: details and history | `project-detail` | `/api/projects/{id}` |
+| Project detail: Task table (BR-1) | `project-detail` | `/api/workload/projects/{id}` |
 | Choose organisation | `choose-organization` | memberships and invitations through `SessionService` |
 | Create organisation | `create-organization` | `/api/packages` |
 | Usage status | `trial-status` | `/api/subscription`, `/api/packages` |

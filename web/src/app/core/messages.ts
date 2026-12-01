@@ -468,6 +468,10 @@ const th = {
   'workload.noTasks': 'ยังไม่มี Task',
   'workload.warnOver': '{name} งานล้นอยู่แล้ว ({days} วันงานค้าง)',
   'workload.warnNear': '{name} ใกล้ล้น ({days} วันงานค้าง)',
+  // REQ-014 loading states: wording from the requirement (BR-7, BR-11; R31-Q7, R32-Q3)
+  'loading.label': 'กำลังโหลด',
+  'loading.failed': 'โหลดข้อมูลไม่สำเร็จ',
+  'loading.retry': 'ลองใหม่',
 } as const;
 
 export type MessageKey = keyof typeof th;
@@ -928,6 +932,9 @@ const en: Record<MessageKey, string> = {
   'workload.noTasks': 'No Tasks yet',
   'workload.warnOver': '{name} is already overloaded ({days} days of work)',
   'workload.warnNear': '{name} is nearly overloaded ({days} days of work)',
+  'loading.label': 'Loading',
+  'loading.failed': 'Could not load the data',
+  'loading.retry': 'Try again',
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { th, en };

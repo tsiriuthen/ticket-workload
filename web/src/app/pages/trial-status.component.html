@@ -1,6 +1,8 @@
 <section class="card narrow">
   <h1>{{ i18n.t('status.title') }} · {{ session.organization()?.organizationName }}</h1>
-  @if (sub(); as s) {
+  @if (view.loading()) { <app-skeleton testid="status-loading" /> }
+  @else if (view.failed()) { <app-load-failed [loader]="view" testid="status" /> }
+  @else if (sub(); as s) {
     @if (s.trialEndsAt) {
       <p>{{ i18n.t('status.trialLeft') }}</p>
       <p><span class="big-number" data-testid="trial-days-left">{{ daysLeft() }}</span> {{ i18n.t('status.days') }}</p>

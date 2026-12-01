@@ -12,6 +12,10 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
+import { FillRowsDirective, SkeletonRowComponent } from './table-skeleton';
 import { NewTaskDialogComponent } from './new-task-dialog.component';
 import { hours, LEVEL_SEVERITY, type ProjectWorkload } from './workload.model';
 import { STATUS_SEVERITY, type HistoryEntry, type MemberOption, type Project, type StatusAction } from './projects.model';
@@ -23,7 +27,7 @@ import { STATUS_SEVERITY, type HistoryEntry, type MemberOption, type Project, ty
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, NewTaskDialogComponent],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, TagModule, NewTaskDialogComponent, SkeletonComponent, LoadFailedComponent, SkeletonRowComponent, FillRowsDirective],
   templateUrl: './project-detail.component.html',
 })
 export class ProjectDetailComponent implements OnInit {
@@ -63,11 +67,27 @@ export class ProjectDetailComponent implements OnInit {
     await this.reload();
   }
 
+  /** Details and history load as one part (REQ-014 BR-2); reloads show the skeleton (BR-12). */
+  protected readonly view = loadable();
+  /** The workload table is a table of its own: real header with skeleton rows (REQ-014 BR-1, BR-3). */
+  protected readonly workloadView = loadable();
+  /** People for the positions dialog (REQ-014 S3). */
+  protected readonly peopleView = loadable();
+
   private async reload(): Promise<void> {
-    const r = await firstValueFrom(this.http.get<{ project: Project; history: HistoryEntry[] }>(`/api/projects/${this.id()}`));
-    this.project.set(r.project);
-    this.history.set(r.history);
-    this.workload.set(await firstValueFrom(this.http.get<ProjectWorkload>(`/api/workload/projects/${this.id()}`)));
+    await Promise.all([
+      this.view.load(
+        () => firstValueFrom(this.http.get<{ project: Project; history: HistoryEntry[] }>(`/api/projects/${this.id()}`)),
+        (r) => {
+          this.project.set(r.project);
+          this.history.set(r.history);
+        },
+      ),
+      this.workloadView.load(
+        () => firstValueFrom(this.http.get<ProjectWorkload>(`/api/workload/projects/${this.id()}`)),
+        (w) => this.workload.set(w),
+      ),
+    ]);
   }
 
   /** REQ-007 BR-14, BR-15: people with unfinished Tickets here, and Task counts by status. */
@@ -81,9 +101,11 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   private async loadMembers(): Promise<void> {
-    if (this.members().length) return;
-    const r = await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'));
-    this.members.set(r.members);
+    if (this.peopleView.ready()) return;
+    await this.peopleView.load(
+      () => firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members')),
+      (r) => this.members.set(r.members),
+    );
   }
 
   protected fieldError(field: string): string {
@@ -153,11 +175,11 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   protected async openPositions(): Promise<void> {
-    await this.loadMembers();
     const p = this.project()!;
     this.posDraft = { owner: p.owner?.userId ?? null, managers: p.managers.map((m) => m.userId), seniors: p.seniors.map((m) => m.userId) };
     this.errorCode.set(null);
     this.editingPositions.set(true);
+    await this.loadMembers();
   }
 
   protected async savePositions(): Promise<void> {

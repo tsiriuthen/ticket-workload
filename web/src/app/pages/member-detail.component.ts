@@ -12,6 +12,9 @@ import { initials } from '../core/initials';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService, type MemberStatus, type OrgRoles } from '../core/session.service';
 import { RoleBadgesComponent } from './role-badges.component';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 import { TICKET_SEVERITY } from './tasks.model';
 import { hours, LEVEL_SEVERITY, type MemberWorkload } from './workload.model';
 
@@ -33,7 +36,7 @@ interface Member {
  */
 @Component({
   selector: 'app-member-detail',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule, InputTextModule, TagModule, RoleBadgesComponent],
+  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule, InputTextModule, TagModule, RoleBadgesComponent, SkeletonComponent, LoadFailedComponent],
   templateUrl: './member-detail.component.html',
 })
 export class MemberDetailComponent implements OnInit {
@@ -70,18 +73,29 @@ export class MemberDetailComponent implements OnInit {
     await this.reload();
   }
 
-  private async reload(): Promise<void> {
-    const list = await firstValueFrom(this.http.get<{ members: Member[] }>('/api/members'));
-    const m = list.members.find((x) => x.userId === this.userId()) ?? null;
-    if (!m) {
-      this.notFound.set(true);
-      return;
-    }
-    this.member.set(m);
-    this.draftAdmin = m.roles.admin;
-    this.draftExecutive = m.roles.executive;
-    this.draftHours = m.hoursPerDay;
-    this.work.set(await firstValueFrom(this.http.get<MemberWorkload>(`/api/workload/members/${this.userId()}`)));
+  /** The member and their workload load as one part; a reload after saving shows the skeleton (REQ-014 BR-2, BR-12, AC-8). */
+  protected readonly view = loadable();
+
+  private reload(): Promise<void> {
+    return this.view.load(
+      async () => {
+        const list = await firstValueFrom(this.http.get<{ members: Member[] }>('/api/members'));
+        const m = list.members.find((x) => x.userId === this.userId()) ?? null;
+        const work = m ? await firstValueFrom(this.http.get<MemberWorkload>(`/api/workload/members/${this.userId()}`)) : null;
+        return { m, work };
+      },
+      ({ m, work }) => {
+        if (!m) {
+          this.notFound.set(true);
+          return;
+        }
+        this.member.set(m);
+        this.draftAdmin = m.roles.admin;
+        this.draftExecutive = m.roles.executive;
+        this.draftHours = m.hoursPerDay;
+        this.work.set(work);
+      },
+    );
   }
 
   /** Save roles, then hours; a refusal (last active admin, hours 1–24) shows the error and keeps the values. */

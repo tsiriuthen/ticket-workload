@@ -1,6 +1,10 @@
 <a class="back-link" routerLink="/projects" data-testid="projects-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('projects.back') }}</a>
 
-@if (project(); as p) {
+@if (view.loading()) {
+  <app-skeleton testid="project-loading" />
+} @else if (view.failed()) {
+  <section class="card"><app-load-failed [loader]="view" testid="project" /></section>
+} @else if (project(); as p) {
   <div class="page-head">
     <h1><span class="mono project-code" data-testid="detail-code">{{ p.code }}</span> {{ p.name }}</h1>
     <p-tag [value]="i18n.t($any('status.' + p.status))" [severity]="severityOf(p.status)" data-testid="detail-status" />
@@ -72,7 +76,21 @@
     </section>
   </div>
 
-  @if (workload(); as w) {
+  @if (!workloadView.ready()) {
+    <section class="card" data-testid="project-workload-pending">
+      <h2>{{ i18n.t('workload.projectTitle') }}</h2>
+      @if (workloadView.failed()) {
+        <app-load-failed [loader]="workloadView" testid="project-tasks" />
+      } @else {
+        <table class="simple-table" data-testid="project-tasks-table" appFillRows #fill="fillRows">
+          <thead><tr><th>{{ i18n.t('members.name') }}</th><th class="num-cell">{{ i18n.t('workload.hoursInProject') }}</th><th class="num-cell">{{ i18n.t('workload.days') }}</th><th>{{ i18n.t('workload.level') }}</th></tr></thead>
+          <tbody>
+            @for (r of fill.rows(); track r) { <tr appSkeletonRow [cols]="4" [first]="r === 0" testid="project-tasks-loading"></tr> }
+          </tbody>
+        </table>
+      }
+    </section>
+  } @else if (workload(); as w) {
     <section class="card" data-testid="project-workload">
       <h2>{{ i18n.t('workload.projectTitle') }}</h2>
       <div class="task-counts" data-testid="project-task-counts">
@@ -110,6 +128,7 @@
       }
     </ol>
   </section>
+}
 
   <p-dialog [visible]="editing()" (visibleChange)="$event || editing.set(false)" [modal]="true" [draggable]="false"
     [header]="i18n.t('projects.edit')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
@@ -131,6 +150,9 @@
     [header]="i18n.t('projects.editPositions')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
     <form class="dialog-body" (ngSubmit)="savePositions()" novalidate>
       @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (peopleView.loading()) { <app-skeleton fill="area" [lines]="3" testid="positions-loading" /> }
+      @else if (peopleView.failed()) { <app-load-failed [loader]="peopleView" testid="positions" /> }
+      @else {
       <label>{{ i18n.t('projects.owner') }}
         <p-select name="owner" data-testid="positions-owner" [options]="people()" optionLabel="label" optionValue="value"
           [(ngModel)]="posDraft.owner" [placeholder]="i18n.t('projects.chooseOwner')" [filter]="true" appendTo="body" fluid />
@@ -143,12 +165,12 @@
         <p-multiselect name="seniors" data-testid="positions-seniors" [options]="people()" optionLabel="label" optionValue="value"
           [(ngModel)]="posDraft.seniors" [placeholder]="i18n.t('projects.choosePeople')" [filter]="true" display="chip" appendTo="body" fluid />
       </label>
+      }
       <div class="dialog-actions">
         <button pButton type="button" severity="secondary" [text]="true" (click)="editingPositions.set(false)">{{ i18n.t('projects.cancel') }}</button>
         <button pButton type="submit" data-testid="positions-save">{{ i18n.t('projects.save') }}</button>
       </div>
     </form>
   </p-dialog>
-}
 
 <app-new-task-dialog [(visible)]="creatingTask" [projectId]="id()" (created)="taskCreated($event)" />

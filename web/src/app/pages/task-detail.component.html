@@ -4,7 +4,11 @@
   <p class="error card" data-testid="task-not-found">{{ i18n.t('error.TASK_NOT_FOUND') }}</p>
 }
 
-@if (task(); as t) {
+@if (view.loading()) {
+  <app-skeleton testid="task-loading" />
+} @else if (view.failed()) {
+  <section class="card"><app-load-failed [loader]="view" testid="task" /></section>
+} @else if (task(); as t) {
   <div class="page-head">
     <h1 data-testid="task-title">{{ t.title }}</h1>
     <p-tag [value]="i18n.t($any('taskStatus.' + t.status))" [severity]="taskSeverity(t.status)" data-testid="task-status" />
@@ -99,6 +103,7 @@
       }
     </ol>
   </section>
+}
 
   <!-- Ticket step that needs input -->
   <p-dialog [visible]="!!dialog()" (visibleChange)="$event || dialog.set(null)" [modal]="true" [draggable]="false"
@@ -121,11 +126,15 @@
             <label>{{ i18n.t('tasks.reasonOptional') }} <textarea name="reason" rows="3" data-testid="step-reason" [(ngModel)]="stepDraft.reason"></textarea></label>
           }
           @case ('REASSIGN') {
+            @if (reassignView.loading()) { <app-skeleton fill="area" [lines]="1" testid="step-assignee-loading" /> }
+            @else if (reassignView.failed()) { <app-load-failed [loader]="reassignView" testid="step-assignee" /> }
+            @else {
             <label>{{ i18n.t('tasks.assignee') }}
               <p-select name="userId" data-testid="step-assignee" [options]="memberOptions()" optionLabel="label" optionValue="value"
                 [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
             </label>
             <app-overload-warning [userIds]="stepDraft.userId" [names]="names()" />
+            }
           }
           @case ('RESEND') {
             <p class="hint">{{ i18n.t('tasks.resendHint') }}</p>
@@ -154,7 +163,9 @@
           }
           @case ('REQUEST_TRANSFER') {
             <p class="hint">{{ i18n.t('tasks.transferHint') }}</p>
-            @if (teammates().length) {
+            @if (transferView.loading()) { <app-skeleton fill="area" [lines]="1" testid="step-transfer-loading" /> }
+            @else if (transferView.failed()) { <app-load-failed [loader]="transferView" testid="step-transfer" /> }
+            @else if (teammates().length) {
               <label>{{ i18n.t('tasks.transferTo') }}
                 <p-select name="transferTo" data-testid="step-transfer-to" [options]="teammates()" optionLabel="label" optionValue="value"
                   [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
@@ -179,9 +190,13 @@
     [header]="i18n.t('tasks.addAssignees')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
     <form class="dialog-body" (ngSubmit)="saveAdd()" novalidate>
       @if (error()) { <p class="error" data-testid="add-error">{{ error() }}</p> }
+      @if (addView.loading()) { <app-skeleton fill="area" [lines]="1" testid="add-assignees-loading" /> }
+      @else if (addView.failed()) { <app-load-failed [loader]="addView" testid="add-assignees" /> }
+      @else {
       <p-multiselect name="assignees" data-testid="add-assignees" [options]="addOptions()" optionLabel="label" optionValue="value"
         [(ngModel)]="addDraft" [placeholder]="i18n.t('tasks.chooseAssignees')" [filter]="true" display="chip" appendTo="body" fluid />
       <app-overload-warning [userIds]="addDraft" [names]="names()" />
+      }
       <div class="dialog-actions">
         <button pButton type="button" severity="secondary" [text]="true" (click)="adding.set(false)">{{ i18n.t('tasks.cancel') }}</button>
         <button pButton type="submit" data-testid="add-save">{{ i18n.t('tasks.addAssignees') }}</button>
@@ -223,9 +238,11 @@
   </p-dialog>
 
   <!-- An old revision -->
-  <p-dialog [visible]="!!revision()" (visibleChange)="$event || revision.set(null)" [modal]="true" [draggable]="false"
-    [header]="i18n.t('tasks.revision') + ' ' + (revision()?.revision ?? '')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
-    @if (revision(); as r) {
+  <p-dialog [visible]="revisionAsked() !== null" (visibleChange)="$event || closeRevision()" [modal]="true" [draggable]="false"
+    [header]="i18n.t('tasks.revision') + ' ' + (revisionAsked() ?? '')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
+    @if (revisionView.loading()) { <app-skeleton fill="area" [lines]="4" testid="revision-loading" /> }
+    @else if (revisionView.failed()) { <app-load-failed [loader]="revisionView" testid="revision" /> }
+    @else if (revision(); as r) {
       <dl class="detail-list" data-testid="revision-view">
         <dt>{{ i18n.t('tasks.title') }}</dt><dd>{{ r.title }}</dd>
         <dt>{{ i18n.t('tasks.priority') }}</dt><dd>{{ i18n.t($any('priority.' + r.priority)) }}</dd>
@@ -234,4 +251,3 @@
       <p class="task-details" data-testid="revision-details">{{ r.details }}</p>
     }
   </p-dialog>
-}

@@ -10,6 +10,9 @@ import { SelectModule } from 'primeng/select';
 import { apiError } from '../core/http';
 import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 import { OverloadWarningComponent } from './overload-warning.component';
 import type { MemberOption, Project } from './projects.model';
 import { localToIso, PRIORITIES } from './tasks.model';
@@ -21,7 +24,7 @@ import { localToIso, PRIORITIES } from './tasks.model';
  */
 @Component({
   selector: 'app-new-task-dialog',
-  imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, OverloadWarningComponent],
+  imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule, OverloadWarningComponent, SkeletonComponent, LoadFailedComponent],
   templateUrl: './new-task-dialog.component.html',
 })
 export class NewTaskDialogComponent {
@@ -61,15 +64,25 @@ export class NewTaskDialogComponent {
     this.draft.projectId = this.projectId();
     this.errorCode.set(null);
     this.fieldCodes.set({});
-    const m = await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'));
-    this.members.set(m.members);
-    if (!this.projectId()) {
-      const p = await firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects'));
-      this.projects.set(
-        p.projects.filter((x) => x.status === 'IN_DEVELOPMENT' || x.status === 'ACTIVE').map((x) => ({ label: `${x.code} ${x.name}`, value: x.id })),
-      );
-    }
+    await this.view.load(
+      async () => {
+        const m = await firstValueFrom(this.http.get<{ members: MemberOption[] }>('/api/members'));
+        const p = this.projectId() ? null : await firstValueFrom(this.http.get<{ projects: Project[] }>('/api/projects'));
+        return { m, p };
+      },
+      ({ m, p }) => {
+        this.members.set(m.members);
+        if (p) {
+          this.projects.set(
+            p.projects.filter((x) => x.status === 'IN_DEVELOPMENT' || x.status === 'ACTIVE').map((x) => ({ label: `${x.code} ${x.name}`, value: x.id })),
+          );
+        }
+      },
+    );
   }
+
+  /** The people and project lists (REQ-014 BR-2). */
+  protected readonly view = loadable();
 
   protected fieldError(field: string): string {
     const code = this.fieldCodes()[field];

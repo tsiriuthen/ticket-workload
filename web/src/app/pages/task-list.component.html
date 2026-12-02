@@ -8,11 +8,10 @@
   }
 </div>
 
-@if (items(); as rows) {
-  @if (rows.length === 0) {
+@if (view.ready() && items().length === 0) {
     <p class="empty card" [attr.data-testid]="which() + '-empty'">{{ i18n.t(which() === 'todo' ? 'tasks.todoEmpty' : 'tasks.followUpEmpty') }}</p>
-  } @else {
-    <p-table class="card task-table" [value]="rows" [attr.data-testid]="which() + '-table'" [tableStyle]="{ 'min-width': '44rem' }">
+} @else {
+    <p-table appFillRows #fill="fillRows" class="card task-table" [value]="$any(view.loading() ? fill.rows() : view.failed() ? [] : items())" [attr.data-testid]="which() + '-table'" [tableStyle]="{ 'min-width': '44rem' }">
       <ng-template #header>
         <tr>
           <th>{{ i18n.t('tasks.title') }}</th>
@@ -24,7 +23,10 @@
           <th>{{ i18n.t('tasks.requester') }}</th>
         </tr>
       </ng-template>
-      <ng-template #body let-r>
+      <ng-template #body let-r let-i="rowIndex">
+        @if (view.loading()) {
+          <tr appSkeletonRow [cols]="7" [first]="i === 0" [testid]="which() + '-loading'"></tr>
+        } @else {
         <tr [attr.data-testid]="r.kind === 'MARK_DONE' ? 'mark-done-' + r.taskId : 'row-' + r.ticketId">
           <td><a [routerLink]="['/tasks', r.taskId]" [attr.data-testid]="'open-' + (r.ticketId ?? r.taskId)">{{ r.title }}</a>
             <div class="sub"><p-tag [value]="i18n.t($any('taskStatus.' + r.taskStatus))" [severity]="taskSeverity(r.taskStatus)" /></div>
@@ -42,9 +44,12 @@
           <td>{{ r.assignee?.name ?? '—' }}</td>
           <td>{{ r.requester.name }}</td>
         </tr>
+        }
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="7"><app-load-failed [loader]="view" [testid]="which()" /></td></tr>
       </ng-template>
     </p-table>
-  }
 }
 
 <app-new-task-dialog [(visible)]="creating" (created)="opened($event)" />

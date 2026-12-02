@@ -8,6 +8,9 @@ import { SessionService } from '../core/session.service';
 import { browserTimeZone, formatDate, trialDaysLeft } from '../core/trial';
 import { ButtonModule } from 'primeng/button';
 import type { PackageOption, SubscriptionView } from './packages';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 /**
  * Trial status and package (REQ-001 AC-16, AC-17). Days are counted in the display time zone, the
@@ -15,7 +18,7 @@ import type { PackageOption, SubscriptionView } from './packages';
  */
 @Component({
   selector: 'app-trial-status',
-  imports: [ButtonModule, FormsModule],
+  imports: [ButtonModule, FormsModule, SkeletonComponent, LoadFailedComponent],
   templateUrl: './trial-status.component.html',
 })
 export class TrialStatusComponent implements OnInit {
@@ -34,14 +37,22 @@ export class TrialStatusComponent implements OnInit {
     return s?.trialEndsAt ? trialDaysLeft(s.trialEndsAt, new Date(), this.timeZone) : 0;
   });
 
+  /** Subscription and packages load as one part (REQ-014 BR-2). */
+  protected readonly view = loadable();
+
   async ngOnInit(): Promise<void> {
-    const [sub, pk] = await Promise.all([
-      firstValueFrom(this.http.get<SubscriptionView>('/api/subscription')),
-      firstValueFrom(this.http.get<{ packages: PackageOption[] }>('/api/packages')),
-    ]);
-    this.sub.set(sub);
-    this.packages.set(pk.packages);
-    this.chosen = sub.packageCode;
+    await this.view.load(
+      () =>
+        Promise.all([
+          firstValueFrom(this.http.get<SubscriptionView>('/api/subscription')),
+          firstValueFrom(this.http.get<{ packages: PackageOption[] }>('/api/packages')),
+        ]),
+      ([sub, pk]) => {
+        this.sub.set(sub);
+        this.packages.set(pk.packages);
+        this.chosen = sub.packageCode;
+      },
+    );
   }
 
   protected date(instant: string): string {

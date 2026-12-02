@@ -12,6 +12,9 @@ import { apiError } from '../core/http';
 import { initials } from '../core/initials';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService, type OrgRoles } from '../core/session.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 
 export type Head = { kind: 'USER'; userId: string } | { kind: 'EXECUTIVES' };
 
@@ -45,7 +48,7 @@ interface TeamNode extends ChartTeam {
  */
 @Component({
   selector: 'app-org-chart',
-  imports: [FormsModule, NgTemplateOutlet, PrimeTemplate, ButtonModule, InputTextModule, OrganizationChartModule, SelectModule],
+  imports: [FormsModule, NgTemplateOutlet, PrimeTemplate, ButtonModule, InputTextModule, OrganizationChartModule, SelectModule, SkeletonComponent, LoadFailedComponent],
   templateUrl: './org-chart.component.html',
 })
 export class OrgChartComponent implements OnInit {
@@ -108,10 +111,17 @@ export class OrgChartComponent implements OnInit {
     await this.reload();
   }
 
-  private async reload(): Promise<void> {
-    const chart = await firstValueFrom(this.http.get<{ teams: ChartTeam[]; members: ChartMember[] }>('/api/org-chart'));
-    this.teams.set(chart.teams);
-    this.members.set(chart.members);
+  /** The chart; a reload after a change shows the skeleton (REQ-014 BR-2, BR-12). */
+  protected readonly view = loadable();
+
+  private reload(): Promise<void> {
+    return this.view.load(
+      () => firstValueFrom(this.http.get<{ teams: ChartTeam[]; members: ChartMember[] }>('/api/org-chart')),
+      (chart) => {
+        this.teams.set(chart.teams);
+        this.members.set(chart.members);
+      },
+    );
   }
 
   protected membersOf(teamId: string): ChartMember[] {

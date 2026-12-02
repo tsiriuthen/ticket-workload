@@ -5,6 +5,9 @@ import { firstValueFrom } from 'rxjs';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { I18nService } from '../core/i18n.service';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { FillRowsDirective, SkeletonRowComponent } from './table-skeleton';
 import { hours, LEVEL_SEVERITY, type TeamRow } from './workload.model';
 
 /**
@@ -13,13 +16,15 @@ import { hours, LEVEL_SEVERITY, type TeamRow } from './workload.model';
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, TableModule, TagModule],
+  imports: [RouterLink, TableModule, TagModule, FillRowsDirective, SkeletonRowComponent, LoadFailedComponent],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
-  protected readonly rows = signal<TeamRow[] | null>(null);
+  protected readonly rows = signal<TeamRow[]>([]);
+  /** Loading, ready or failed (REQ-014). */
+  protected readonly view = loadable();
   protected readonly hours = hours;
 
   protected severity(level: string) {
@@ -27,6 +32,9 @@ export class DashboardComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.rows.set((await firstValueFrom(this.http.get<{ people: TeamRow[] }>('/api/workload/team'))).people);
+    await this.view.load(
+      () => firstValueFrom(this.http.get<{ people: TeamRow[] }>('/api/workload/team')),
+      (r) => this.rows.set(r.people),
+    );
   }
 }

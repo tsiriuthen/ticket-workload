@@ -5,6 +5,9 @@ import { I18nService } from '../core/i18n.service';
 import { SessionService } from '../core/session.service';
 import { InvitationsListComponent } from './invitations-list.component';
 import { ButtonModule } from 'primeng/button';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
+import { SkeletonComponent } from './skeleton.component';
 import { RoleBadgesComponent } from './role-badges.component';
 
 /**
@@ -13,11 +16,14 @@ import { RoleBadgesComponent } from './role-badges.component';
  */
 @Component({
   selector: 'app-choose-organization',
-  imports: [ButtonModule, RouterLink, InvitationsListComponent, RoleBadgesComponent],
+  imports: [ButtonModule, RouterLink, InvitationsListComponent, RoleBadgesComponent, SkeletonComponent, LoadFailedComponent],
   template: `
     <section class="card narrow">
       <h1>{{ i18n.t('choose.title') }}</h1>
       <p class="muted">{{ i18n.t('choose.hint') }}</p>
+      @if (view.loading()) { <app-skeleton testid="choose-loading" /> }
+      @else if (view.failed()) { <app-load-failed [loader]="view" testid="choose" /> }
+      @else {
       <ul class="org-list" data-testid="org-list">
         @for (m of session.memberships(); track m.organizationId) {
           <li>
@@ -30,6 +36,7 @@ import { RoleBadgesComponent } from './role-badges.component';
       </ul>
       @if (error()) { <p class="error">{{ error() }}</p> }
       <app-invitations-list />
+      }
       <p><a routerLink="/organizations/new" data-testid="to-create-org">{{ i18n.t('choose.create') }}</a></p>
     </section>
   `,
@@ -39,10 +46,16 @@ export class ChooseOrganizationComponent implements OnInit {
   protected readonly session = inject(SessionService);
   private readonly router = inject(Router);
   protected readonly error = signal('');
+  /** Organisations and invitations load as one part (REQ-014 BR-2). */
+  protected readonly view = loadable();
 
   async ngOnInit(): Promise<void> {
-    const [list] = await Promise.all([this.session.loadMemberships(), this.session.loadInvitations()]);
-    if (list.length === 0) await this.router.navigate(['/welcome']);
+    await this.view.load(
+      () => Promise.all([this.session.loadMemberships(), this.session.loadInvitations()]),
+      ([list]) => {
+        if (list.length === 0) void this.router.navigate(['/welcome']);
+      },
+    );
   }
 
   protected async choose(organizationId: string): Promise<void> {

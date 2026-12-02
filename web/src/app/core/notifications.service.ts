@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { effect, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { loadable } from './loadable';
+import { mergeNewest } from './notifications-merge';
 import { SessionService } from './session.service';
 
 /** One notification as the API lists it (REQ-008). `data` holds ids and the words to show; the web writes the sentence. */
@@ -25,6 +27,10 @@ const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
  * The bell's data and the live stream (REQ-008 BR-9 to BR-12, design T4). The stream is read with fetch, not
  * EventSource, so the Bearer token goes in a header and never in the URL. Each new notification reloads the first
  * page (it brings the actor's name); after a dropped connection it reconnects and reloads, so nothing is missed.
+ *
+ * REQ-014 (design T5): only the first load goes through `view`, so the panel shows the skeleton or the failure
+ * block. Live updates and the reconnect catch-up merge into the list without a skeleton and fail silently (S1, S4);
+ * "Show more" has its own state for one skeleton row under the list (S2).
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
@@ -36,6 +42,11 @@ export class NotificationsService {
   readonly hasMore = signal(false);
   /** The live stream is open. */
   readonly live = signal(false);
+  /** First load of the list (REQ-014). */
+  readonly view = loadable();
+  /** "Show more" was pressed at least once, and its state (REQ-014 S2). */
+  readonly moreAsked = signal(false);
+  readonly moreView = loadable();
 
   private abort: AbortController | null = null;
   private retry = 0;
@@ -47,7 +58,7 @@ export class NotificationsService {
       const active = this.session.organization()?.status === 'ACTIVE';
       this.stop();
       if (token && active) {
-        void this.load();
+        void this.firstLoad();
         void this.connect(token);
       } else {
         this.items.set([]);
@@ -56,24 +67,49 @@ export class NotificationsService {
     });
   }
 
+  /** The first list after choosing an organisation: skeleton, then the list or the failure block (REQ-014). */
+  private firstLoad(): Promise<void> {
+    this.moreAsked.set(false);
+    return this.view.load(
+      () => firstValueFrom(this.http.get<Page>('/api/notifications')),
+      (page) => {
+        this.items.set(page.items);
+        this.unread.set(page.unread);
+        this.hasMore.set(page.hasMore);
+      },
+    );
+  }
+
+  /** A live event or a reconnect: merge the newest page in, with no skeleton (REQ-014 BR-13, S1). */
   async load(): Promise<void> {
+    if (!this.view.ready()) {
+      // the first list never arrived: this is still the first load
+      await this.firstLoad();
+      return;
+    }
     try {
       const page = await firstValueFrom(this.http.get<Page>('/api/notifications'));
-      this.items.set(page.items);
+      this.items.update((list) => mergeNewest(list, page.items));
       this.unread.set(page.unread);
-      this.hasMore.set(page.hasMore);
+      // after "Show more" the older pages stay on screen, so the last "Show more" answer still says whether there are more
+      if (!this.moreAsked()) this.hasMore.set(page.hasMore);
     } catch {
-      // the bell stays as it was; the next event or reconnect tries again
+      // the bell stays as it was; the next event or reconnect tries again (REQ-014 S4)
     }
   }
 
   async loadMore(): Promise<void> {
     const last = this.items().at(-1);
     if (!last) return;
-    const page = await firstValueFrom(this.http.get<Page>('/api/notifications', { params: { before: last.createdAt } }));
-    this.items.update((list) => [...list, ...page.items.filter((n) => !list.some((x) => x.id === n.id))]);
-    this.unread.set(page.unread);
-    this.hasMore.set(page.hasMore);
+    this.moreAsked.set(true);
+    await this.moreView.load(
+      () => firstValueFrom(this.http.get<Page>('/api/notifications', { params: { before: last.createdAt } })),
+      (page) => {
+        this.items.update((list) => [...list, ...page.items.filter((n) => !list.some((x) => x.id === n.id))]);
+        this.unread.set(page.unread);
+        this.hasMore.set(page.hasMore);
+      },
+    );
   }
 
   async read(id: string): Promise<void> {

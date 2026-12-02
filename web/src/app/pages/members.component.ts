@@ -13,7 +13,11 @@ import { initials } from '../core/initials';
 import { I18nService } from '../core/i18n.service';
 import { isManager, SessionService, type MemberStatus, type OrgRoles } from '../core/session.service';
 import { browserTimeZone, formatDate } from '../core/trial';
+import { loadable } from '../core/loadable';
+import { LoadFailedComponent } from './load-failed.component';
 import { RoleBadgesComponent } from './role-badges.component';
+import { SkeletonComponent } from './skeleton.component';
+import { FillRowsDirective, SkeletonRowComponent } from './table-skeleton';
 
 interface Member {
   userId: string;
@@ -44,7 +48,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 @Component({
   selector: 'app-members',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, RoleBadgesComponent, ButtonModule, InputTextModule, TableModule, TabsModule],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, RoleBadgesComponent, ButtonModule, InputTextModule, TableModule, TabsModule, FillRowsDirective, SkeletonRowComponent, SkeletonComponent, LoadFailedComponent],
   templateUrl: './members.component.html',
 })
 export class MembersComponent implements OnInit {
@@ -54,6 +58,8 @@ export class MembersComponent implements OnInit {
   private readonly timeZone = browserTimeZone();
 
   protected readonly members = signal<Member[]>([]);
+  /** Members, OrgChart and invitations load as one part (REQ-014, design T1). */
+  protected readonly view = loadable();
   protected readonly pending = signal<PendingInvitation[]>([]);
   private readonly teams = signal<{ id: string; name: string }[]>([]);
   /** The team the caller heads, if any (REQ-003 BR-13). */
@@ -83,18 +89,24 @@ export class MembersComponent implements OnInit {
     return formatDate(instant, this.i18n.locale(), this.timeZone);
   }
 
-  private async reload(): Promise<void> {
-    const list = await firstValueFrom(this.http.get<{ members: Member[] }>('/api/members'));
-    this.members.set(list.members);
-    const chart = await firstValueFrom(
-      this.http.get<{ teams: { id: string; name: string }[]; members: { email: string; headsTeamId: string | null }[] }>('/api/org-chart'),
+  /** Every reload, also after an action, shows the skeleton again (REQ-014 BR-12). */
+  private reload(): Promise<void> {
+    return this.view.load(
+      async () => {
+        const list = await firstValueFrom(this.http.get<{ members: Member[] }>('/api/members'));
+        const chart = await firstValueFrom(
+          this.http.get<{ teams: { id: string; name: string }[]; members: { email: string; headsTeamId: string | null }[] }>('/api/org-chart'),
+        );
+        const inv = this.manager() ? await firstValueFrom(this.http.get<{ invitations: PendingInvitation[] }>('/api/invitations')) : null;
+        return { list, chart, inv };
+      },
+      ({ list, chart, inv }) => {
+        this.members.set(list.members);
+        this.teams.set(chart.teams);
+        this.headsTeam.set(chart.members.find((m) => m.email === this.session.session()?.email)?.headsTeamId ?? null);
+        if (inv) this.pending.set(inv.invitations);
+      },
     );
-    this.teams.set(chart.teams);
-    this.headsTeam.set(chart.members.find((m) => m.email === this.session.session()?.email)?.headsTeamId ?? null);
-    if (this.manager()) {
-      const inv = await firstValueFrom(this.http.get<{ invitations: PendingInvitation[] }>('/api/invitations'));
-      this.pending.set(inv.invitations);
-    }
   }
 
   protected initialsOf(name: string): string {

@@ -58,3 +58,7 @@ main > * > .card.narrow:only-child { margin: var(--space-8) auto; }
   .two, .phone { grid-template-columns: 1fr; }
   .card { padding: var(--space-4); border-radius: var(--radius-md); }
 }
+
+/* Required fields: red asterisk after the label text (technical change, look and feel only) */
+.label-text { display: inline; }
+.required-mark { color: var(--color-feedback-danger-text); margin-left: 2px; font-weight: 600; }

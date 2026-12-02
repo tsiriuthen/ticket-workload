@@ -62,11 +62,11 @@
   [header]="i18n.t('projects.new')" [style]="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }">
   <form class="dialog-body" (ngSubmit)="create()" novalidate data-testid="project-form">
     @if (formError()) { <p class="error" data-testid="project-error">{{ formError() }}</p> }
-    <label>{{ i18n.t('projects.name') }} <input pInputText name="name" data-testid="project-name" [(ngModel)]="draft.name" /></label>
+    <label><span class="label-text">{{ i18n.t('projects.name') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText name="name" data-testid="project-name" [placeholder]="i18n.t('ph.projectName')" [(ngModel)]="draft.name" /></label>
     @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-project-name">{{ e }}</p> }
-    <label>{{ i18n.t('projects.startDate') }} <input pInputText type="date" name="startDate" data-testid="project-start" [(ngModel)]="draft.startDate" /></label>
+    <label><span class="label-text">{{ i18n.t('projects.startDate') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText type="date" name="startDate" data-testid="project-start" [(ngModel)]="draft.startDate" /></label>
     @if (fieldError('startDate'); as e) { <p class="field-error" data-testid="error-project-start">{{ e }}</p> }
-    <label>{{ i18n.t('projects.owner') }}
+    <label><span class="label-text">{{ i18n.t('projects.owner') }}<span class="required-mark" aria-hidden="true">*</span></span>
       @if (ownersView.loading()) { <app-skeleton fill="area" [lines]="1" testid="project-owner-loading" /> }
       @else if (ownersView.failed()) { <app-load-failed [loader]="ownersView" testid="project-owner" /> }
       @else {
@@ -75,8 +75,8 @@
       }
     </label>
     @if (fieldError('ownerUserId'); as e) { <p class="field-error" data-testid="error-project-owner">{{ e }}</p> }
-    <label>{{ i18n.t('projects.description') }} <textarea name="description" rows="3" data-testid="project-description" [(ngModel)]="draft.description"></textarea></label>
-    <label>{{ i18n.t('projects.codeOptional') }} <input pInputText name="code" data-testid="project-code" [(ngModel)]="draft.code" /></label>
+    <label>{{ i18n.t('projects.description') }} <textarea name="description" rows="3" data-testid="project-description" [placeholder]="i18n.t('ph.projectDescription')" [(ngModel)]="draft.description"></textarea></label>
+    <label>{{ i18n.t('projects.codeOptional') }} <input pInputText name="code" data-testid="project-code" [placeholder]="i18n.t('ph.projectCode')" [(ngModel)]="draft.code" /></label>
     @if (fieldError('code'); as e) { <p class="field-error">{{ e }}</p> }
     <div class="dialog-actions">
       <button pButton type="button" severity="secondary" [text]="true" (click)="creating.set(false)">{{ i18n.t('projects.cancel') }}</button>

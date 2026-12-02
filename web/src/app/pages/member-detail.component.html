@@ -1,4 +1,8 @@
-<a class="back-link" routerLink="/members" data-testid="member-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('workload.backToMembers') }}</a>
+<nav class="breadcrumb" [attr.aria-label]="i18n.t('crumb.label')">
+  <a routerLink="/members" data-testid="member-back">{{ i18n.t('nav.members') }}</a>
+  <span class="crumb-sep" aria-hidden="true">/</span>
+  <span aria-current="page">{{ i18n.t('crumb.memberDetail') }}</span>
+</nav>
 
 @if (notFound()) { <p class="error card" data-testid="member-not-found">{{ i18n.t('error.MEMBER_NOT_FOUND') }}</p> }
 
@@ -46,7 +50,7 @@
           <label class="checkbox"><input type="checkbox" [(ngModel)]="draftAdmin" [attr.data-testid]="'admin-' + m.email" /> {{ i18n.t('role.admin') }}</label>
           <label class="checkbox"><input type="checkbox" [(ngModel)]="draftExecutive" [attr.data-testid]="'executive-' + m.email" /> {{ i18n.t('role.executive') }}</label>
         </fieldset>
-        <label>{{ i18n.t('members.hours') }}
+        <label><span class="label-text">{{ i18n.t('members.hours') }}<span class="required-mark" aria-hidden="true">*</span></span>
           <input pInputText class="hours" type="number" min="1" max="24" step="1" [(ngModel)]="draftHours" [attr.data-testid]="'hours-' + m.email" />
         </label>
         <div class="status-actions">

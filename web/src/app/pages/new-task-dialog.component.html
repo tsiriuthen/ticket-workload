@@ -3,7 +3,7 @@
   <form class="dialog-body" (ngSubmit)="submit()" novalidate data-testid="new-task-form">
     @if (error()) { <p class="error" data-testid="new-task-error">{{ error() }}</p> }
     @if (!projectId()) {
-      <label>{{ i18n.t('tasks.project') }}
+      <label><span class="label-text">{{ i18n.t('tasks.project') }}<span class="required-mark" aria-hidden="true">*</span></span>
         @if (view.loading()) { <app-skeleton fill="area" [lines]="1" testid="new-task-project-loading" /> }
         @else if (view.failed()) { <app-load-failed [loader]="view" testid="new-task-project" /> }
         @else {
@@ -13,9 +13,9 @@
       </label>
       @if (fieldError('projectId'); as e) { <p class="field-error">{{ e }}</p> }
     }
-    <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="new-task-title" [(ngModel)]="draft.title" /></label>
+    <label><span class="label-text">{{ i18n.t('tasks.title') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText name="title" data-testid="new-task-title" [placeholder]="i18n.t('ph.taskTitle')" [(ngModel)]="draft.title" /></label>
     @if (fieldError('title'); as e) { <p class="field-error" data-testid="new-task-title-error">{{ e }}</p> }
-    <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="new-task-details" [(ngModel)]="draft.details"></textarea></label>
+    <label><span class="label-text">{{ i18n.t('tasks.details') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="details" rows="4" data-testid="new-task-details" [placeholder]="i18n.t('ph.taskDetails')" [(ngModel)]="draft.details"></textarea></label>
     @if (fieldError('details'); as e) { <p class="field-error" data-testid="new-task-details-error">{{ e }}</p> }
     <div class="form-row">
       <label>{{ i18n.t('tasks.priority') }}
@@ -25,7 +25,7 @@
       <label>{{ i18n.t('tasks.dueAt') }} <input pInputText type="datetime-local" name="dueAt" data-testid="new-task-due" [(ngModel)]="draft.dueAt" /></label>
     </div>
     @if (fieldError('dueAt'); as e) { <p class="field-error" data-testid="new-task-due-error">{{ e }}</p> }
-    <label>{{ i18n.t('tasks.assignees') }}
+    <label><span class="label-text">{{ i18n.t('tasks.assignees') }}<span class="required-mark" aria-hidden="true">*</span></span>
       @if (view.loading()) { <app-skeleton fill="area" [lines]="1" testid="new-task-assignees-loading" /> }
       @else if (view.failed()) { <app-load-failed [loader]="view" testid="new-task-assignees" /> }
       @else {

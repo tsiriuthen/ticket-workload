@@ -4,7 +4,7 @@
     <p class="hint">{{ i18n.t(which() === 'todo' ? 'tasks.todoHint' : 'tasks.followUpHint') }}</p>
   </div>
   @if (which() === 'todo') {
-    <button pButton type="button" icon="pi pi-plus" data-testid="task-new" (click)="creating.set(true)">{{ i18n.t('tasks.new') }}</button>
+    <button pButton type="button" icon="pi pi-plus" class="push-right" data-testid="task-new"(click)="creating.set(true)">{{ i18n.t('tasks.new') }}</button>
   }
 </div>
 
@@ -28,7 +28,7 @@
           <tr appSkeletonRow [cols]="7" [first]="i === 0" [testid]="which() + '-loading'"></tr>
         } @else {
         <tr [attr.data-testid]="r.kind === 'MARK_DONE' ? 'mark-done-' + r.taskId : 'row-' + r.ticketId">
-          <td><a [routerLink]="['/tasks', r.taskId]" [attr.data-testid]="'open-' + (r.ticketId ?? r.taskId)">{{ r.title }}</a>
+          <td><a [routerLink]="['/tasks', r.taskId]" [queryParams]="which() === 'follow-up' ? { from: 'follow-up' } : null"[attr.data-testid]="'open-' + (r.ticketId ?? r.taskId)">{{ r.title }}</a>
             <div class="sub"><p-tag [value]="i18n.t($any('taskStatus.' + r.taskStatus))" [severity]="taskSeverity(r.taskStatus)" /></div>
           </td>
           <td><span class="mono">{{ r.project.code }}</span></td>

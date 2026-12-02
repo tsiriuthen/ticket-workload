@@ -469,7 +469,7 @@ const th = {
   'loading.label': 'กำลังโหลด',
   'loading.failed': 'โหลดข้อมูลไม่สำเร็จ',
   'loading.retry': 'ลองใหม่',
-  // Input placeholders: example values only, team wording (technical change; decision record to follow)
+  // Input placeholders: example values only, team wording (technical change, docs/decisions/0004)
   'ph.personName': 'เช่น สมชาย ใจดี',
   'ph.email': 'เช่น name@company.com',
   'ph.phone': 'เช่น 0812345678',

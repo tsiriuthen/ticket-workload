@@ -20,6 +20,8 @@ npm run db:seed
 npm run dev
 ```
 
+บัญชีสำหรับลองบนเครื่อง: เปิด API ไว้ แล้วรัน `npm run db:seed:dev` ใน `api/` จะได้ `test@test.com` เป็นแอดมินขององค์กร "Test Org" รหัสผ่านอยู่ใน [`api/prisma/seed-dev.ts`](api/prisma/seed-dev.ts)
+
 ### เว็บ (http://localhost:4300)
 
 ```powershell

@@ -1,19 +1,19 @@
 <section class="card narrow">
   <h1>{{ i18n.t('create.title') }}</h1>
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <label>{{ i18n.t('create.name') }} <input pInputText data-testid="org-name" formControlName="name" /></label>
+    <label><span class="label-text">{{ i18n.t('create.name') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText data-testid="org-name" [placeholder]="i18n.t('ph.orgName')" formControlName="name" /></label>
     @if (fieldError('name'); as e) { <p class="field-error" data-testid="error-name">{{ e }}</p> }
 
-    <label>{{ i18n.t('create.code') }}
-      <input pInputText class="org-code-input" data-testid="org-code" formControlName="code" maxlength="5" autocapitalize="characters" />
+    <label><span class="label-text">{{ i18n.t('create.code') }}<span class="required-mark" aria-hidden="true">*</span></span>
+      <input pInputText class="org-code-input" data-testid="org-code" [placeholder]="i18n.t('ph.orgCode')" formControlName="code" maxlength="5" autocapitalize="characters" />
     </label>
     <p class="hint">{{ i18n.t('create.codeHint') }}</p>
     @if (fieldError('code'); as e) { <p class="field-error" data-testid="error-code">{{ e }}</p> }
 
-    <label>{{ i18n.t('create.description') }} <textarea data-testid="org-description" formControlName="description" rows="3"></textarea></label>
+    <label>{{ i18n.t('create.description') }} <textarea data-testid="org-description" [placeholder]="i18n.t('ph.orgDescription')" formControlName="description" rows="3"></textarea></label>
 
     <fieldset class="packages">
-      <legend>{{ i18n.t('create.package') }}</legend>
+      <legend>{{ i18n.t('create.package') }}<span class="required-mark" aria-hidden="true">*</span></legend>
       @if (view.loading()) { <app-skeleton fill="area" [lines]="3" testid="packages-loading" /> }
       @else if (view.failed()) { <app-load-failed [loader]="view" testid="packages" /> }
       @for (p of packages(); track p.code) {

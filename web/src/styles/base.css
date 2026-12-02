@@ -8,8 +8,9 @@ body { margin: 0; background: var(--color-bg-canvas); }
 main { max-width: 1120px; margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-12); }
 h1 { font-size: var(--text-xl); line-height: var(--leading-tight); font-weight: 600; margin: 0 0 var(--space-4); letter-spacing: -0.01em; }
 h2 { font-size: var(--text-lg); line-height: var(--leading-tight); font-weight: 600; margin: 0 0 var(--space-4); }
-a { color: var(--color-action-primary-text); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a { color: var(--color-link); font-weight: 500; text-decoration: none; transition: color 120ms ease, text-shadow 120ms ease; }
+/* text-shadow thickens the text on hover without changing its width, so table columns do not shift */
+a:hover { color: var(--color-link-hover); text-decoration: none; text-shadow: 0 0 0.65px currentColor; }
 :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 /* ── 4. Top bar ───────────────────────────────────────────────────────────── */
@@ -24,7 +25,7 @@ a:hover { text-decoration: underline; }
   content: ''; width: 24px; height: 24px; border-radius: var(--radius-sm);
   background: linear-gradient(135deg, var(--indigo-600), var(--teal-700));
 }
-.brand:hover { text-decoration: none; }
+.brand:hover { text-decoration: none; text-shadow: none; }
 .spacer { flex: 1; }
 .topbar > .muted { font-size: var(--text-sm); }
 

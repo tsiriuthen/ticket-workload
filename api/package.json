@@ -15,7 +15,8 @@
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
     "test:db": "node --env-file=.env --experimental-strip-types --test --test-concurrency=1 \"src/db-tests/*.db-test.ts\"",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts"
+    "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts",
+    "db:seed:dev": "node --env-file=.env --experimental-strip-types prisma/seed-dev.ts"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",

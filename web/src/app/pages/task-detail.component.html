@@ -1,4 +1,12 @@
-<a class="back-link" routerLink="/todo" data-testid="task-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> {{ i18n.t('tasks.back') }}</a>
+<nav class="breadcrumb" [attr.aria-label]="i18n.t('crumb.label')">
+  @if (from() === 'follow-up') {
+    <a routerLink="/follow-up" data-testid="task-back">{{ i18n.t('nav.followUp') }}</a>
+  } @else {
+    <a routerLink="/todo" data-testid="task-back">{{ i18n.t('nav.todo') }}</a>
+  }
+  <span class="crumb-sep" aria-hidden="true">/</span>
+  <span aria-current="page">{{ i18n.t('crumb.taskDetail') }}</span>
+</nav>
 
 @if (notFound()) {
   <p class="error card" data-testid="task-not-found">{{ i18n.t('error.TASK_NOT_FOUND') }}</p>
@@ -120,16 +128,16 @@
             </div>
           }
           @case ('REJECT') {
-            <label>{{ i18n.t('tasks.reason') }} <textarea name="reason" rows="3" data-testid="step-reason" [(ngModel)]="stepDraft.reason"></textarea></label>
+            <label><span class="label-text">{{ i18n.t('tasks.reason') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="reason" rows="3" data-testid="step-reason" [placeholder]="i18n.t('ph.reason')" [(ngModel)]="stepDraft.reason"></textarea></label>
           }
           @case ('HEAD_DECLINE') {
-            <label>{{ i18n.t('tasks.reasonOptional') }} <textarea name="reason" rows="3" data-testid="step-reason" [(ngModel)]="stepDraft.reason"></textarea></label>
+            <label>{{ i18n.t('tasks.reasonOptional') }} <textarea name="reason" rows="3" data-testid="step-reason" [placeholder]="i18n.t('ph.reason')" [(ngModel)]="stepDraft.reason"></textarea></label>
           }
           @case ('REASSIGN') {
             @if (reassignView.loading()) { <app-skeleton fill="area" [lines]="1" testid="step-assignee-loading" /> }
             @else if (reassignView.failed()) { <app-load-failed [loader]="reassignView" testid="step-assignee" /> }
             @else {
-            <label>{{ i18n.t('tasks.assignee') }}
+            <label><span class="label-text">{{ i18n.t('tasks.assignee') }}<span class="required-mark" aria-hidden="true">*</span></span>
               <p-select name="userId" data-testid="step-assignee" [options]="memberOptions()" optionLabel="label" optionValue="value"
                 [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
             </label>
@@ -138,9 +146,9 @@
           }
           @case ('RESEND') {
             <p class="hint">{{ i18n.t('tasks.resendHint') }}</p>
-            <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="step-title" [(ngModel)]="taskDraft.title" /></label>
+            <label><span class="label-text">{{ i18n.t('tasks.title') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText name="title" data-testid="step-title" [placeholder]="i18n.t('ph.taskTitle')" [(ngModel)]="taskDraft.title" /></label>
             @if (fieldError('title'); as e) { <p class="field-error">{{ e }}</p> }
-            <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="step-details" [(ngModel)]="taskDraft.details"></textarea></label>
+            <label><span class="label-text">{{ i18n.t('tasks.details') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="details" rows="4" data-testid="step-details" [placeholder]="i18n.t('ph.taskDetails')" [(ngModel)]="taskDraft.details"></textarea></label>
             @if (fieldError('details'); as e) { <p class="field-error">{{ e }}</p> }
             <div class="form-row">
               <label>{{ i18n.t('tasks.priority') }}
@@ -154,11 +162,11 @@
             <p data-testid="step-cancel-confirm">{{ i18n.t('tasks.cancelConfirm') }}</p>
           }
           @case ('SUBMIT') {
-            <label>{{ i18n.t('tasks.solution') }} <textarea name="solution" rows="4" maxlength="500" data-testid="step-solution" [(ngModel)]="stepDraft.solution"></textarea></label>
+            <label><span class="label-text">{{ i18n.t('tasks.solution') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="solution" rows="4" maxlength="500" data-testid="step-solution" [placeholder]="i18n.t('ph.solution')" [(ngModel)]="stepDraft.solution"></textarea></label>
             @if (fieldError('solution'); as e) { <p class="field-error">{{ e }}</p> }
           }
           @case ('RETURN') {
-            <label>{{ i18n.t('tasks.note') }} <textarea name="note" rows="3" maxlength="500" data-testid="step-note" [(ngModel)]="stepDraft.note"></textarea></label>
+            <label><span class="label-text">{{ i18n.t('tasks.note') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="note" rows="3" maxlength="500" data-testid="step-note" [placeholder]="i18n.t('ph.note')" [(ngModel)]="stepDraft.note"></textarea></label>
             @if (fieldError('note'); as e) { <p class="field-error">{{ e }}</p> }
           }
           @case ('REQUEST_TRANSFER') {
@@ -166,7 +174,7 @@
             @if (transferView.loading()) { <app-skeleton fill="area" [lines]="1" testid="step-transfer-loading" /> }
             @else if (transferView.failed()) { <app-load-failed [loader]="transferView" testid="step-transfer" /> }
             @else if (teammates().length) {
-              <label>{{ i18n.t('tasks.transferTo') }}
+              <label><span class="label-text">{{ i18n.t('tasks.transferTo') }}<span class="required-mark" aria-hidden="true">*</span></span>
                 <p-select name="transferTo" data-testid="step-transfer-to" [options]="teammates()" optionLabel="label" optionValue="value"
                   [(ngModel)]="stepDraft.userId" [filter]="true" appendTo="body" fluid />
               </label>
@@ -219,9 +227,9 @@
     [header]="i18n.t('tasks.edit')" [style]="{ width: '34rem', maxWidth: 'calc(100vw - 2rem)' }">
     <form class="dialog-body" (ngSubmit)="saveEdit()" novalidate>
       @if (error()) { <p class="error">{{ error() }}</p> }
-      <label>{{ i18n.t('tasks.title') }} <input pInputText name="title" data-testid="edit-task-title" [(ngModel)]="taskDraft.title" /></label>
+      <label><span class="label-text">{{ i18n.t('tasks.title') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText name="title" data-testid="edit-task-title" [placeholder]="i18n.t('ph.taskTitle')" [(ngModel)]="taskDraft.title" /></label>
       @if (fieldError('title'); as e) { <p class="field-error">{{ e }}</p> }
-      <label>{{ i18n.t('tasks.details') }} <textarea name="details" rows="4" data-testid="edit-task-details" [(ngModel)]="taskDraft.details"></textarea></label>
+      <label><span class="label-text">{{ i18n.t('tasks.details') }}<span class="required-mark" aria-hidden="true">*</span></span> <textarea name="details" rows="4" data-testid="edit-task-details" [placeholder]="i18n.t('ph.taskDetails')" [(ngModel)]="taskDraft.details"></textarea></label>
       @if (fieldError('details'); as e) { <p class="field-error">{{ e }}</p> }
       <div class="form-row">
         <label>{{ i18n.t('tasks.priority') }}

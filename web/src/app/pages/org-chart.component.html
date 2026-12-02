@@ -34,12 +34,12 @@
     <section class="card">
       <h2>{{ i18n.t('chart.createTitle') }}</h2>
       <form (ngSubmit)="create()" novalidate>
-        <label>{{ i18n.t('chart.teamName') }} <input pInputText name="teamName" data-testid="team-name" [(ngModel)]="newName" /></label>
+        <label><span class="label-text">{{ i18n.t('chart.teamName') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText name="teamName" data-testid="team-name" [placeholder]="i18n.t('ph.teamName')" [(ngModel)]="newName" /></label>
         <label>{{ i18n.t('chart.parent') }}
           <p-select name="teamParent" data-testid="team-parent" [options]="parentOptions()" optionLabel="label" optionValue="value"
             [(ngModel)]="newParent" appendTo="body" fluid />
         </label>
-        <label>{{ i18n.t('chart.head') }}
+        <label><span class="label-text">{{ i18n.t('chart.head') }}<span class="required-mark" aria-hidden="true">*</span></span>
           <p-select name="teamHead" data-testid="team-head" [options]="personOptions()" optionLabel="label" optionValue="value"
             [(ngModel)]="newHead" [placeholder]="i18n.t('chart.chooseHead')" [filter]="true" appendTo="body" fluid />
         </label>

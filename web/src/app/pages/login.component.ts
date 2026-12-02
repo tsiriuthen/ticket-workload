@@ -18,8 +18,8 @@ import { SessionService } from '../core/session.service';
     <section class="card narrow">
       <h1>{{ i18n.t('login.title') }}</h1>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label>{{ i18n.t('signup.email') }} <input pInputText data-testid="login-email" type="email" formControlName="email" autocomplete="username" /></label>
-        <label>{{ i18n.t('signup.password') }} <input pInputText data-testid="login-password" type="password" formControlName="password" autocomplete="current-password" /></label>
+        <label><span class="label-text">{{ i18n.t('signup.email') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText data-testid="login-email" [placeholder]="i18n.t('ph.email')" type="email" formControlName="email" autocomplete="username" /></label>
+        <label><span class="label-text">{{ i18n.t('signup.password') }}<span class="required-mark" aria-hidden="true">*</span></span> <input pInputText data-testid="login-password" type="password" formControlName="password" autocomplete="current-password" /></label>
         @if (error()) { <p class="error" data-testid="login-error">{{ error() }}</p> }
         <button pButton type="submit" data-testid="login-submit" [disabled]="busy()">{{ i18n.t('login.submit') }}</button>
       </form>

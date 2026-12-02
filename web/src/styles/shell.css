@@ -24,7 +24,7 @@
   display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
   color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 500;
 }
-.sidebar nav a:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); text-decoration: none; }
+.sidebar nav a:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); text-decoration: none; text-shadow: none; }
 .sidebar nav a.active { background: var(--color-action-primary-subtle); color: var(--color-action-primary-text); font-weight: 600; }
 .sidebar nav a .pi { font-size: 1rem; width: 1.25rem; text-align: center; flex: none; }
 .sidebar-toggle {
@@ -35,7 +35,11 @@
 /* the open sidebar is a flyout over the content; a click outside closes it */
 .sidebar-backdrop { position: fixed; inset: 0; z-index: 15; background: rgb(15 23 42 / 0.12); animation: fade-in 200ms ease; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sidebar, .sidebar .label { transition: none; } }
+/* Reduced motion: keep a short, plain open/close instead of none, so the change of width is still visible */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: width 120ms ease-out; }
+  .sidebar .label { transition: opacity 80ms ease-out; }
+}
 
 /* topbar */
 .flag { display: inline-block; width: 20px; height: 14px; border-radius: 2px; background-size: cover; background-position: center; box-shadow: 0 0 0 1px rgb(15 23 42 / 0.12); flex: none; }

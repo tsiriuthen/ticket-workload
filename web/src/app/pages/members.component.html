@@ -5,7 +5,7 @@
     <h2>{{ i18n.t('invite.title') }}</h2>
     <form class="invite-row" (ngSubmit)="invite()" novalidate>
       <input pInputText type="email" name="inviteEmail" data-testid="invite-email" [(ngModel)]="inviteEmail"
-        [placeholder]="i18n.t('signup.email')" [attr.aria-label]="i18n.t('signup.email')" />
+        [placeholder]="i18n.t('ph.email')" [attr.aria-label]="i18n.t('signup.email')" />
       @if (manager()) {
         <label class="checkbox"><input type="checkbox" name="inviteAdmin" data-testid="invite-admin" [(ngModel)]="inviteAdmin" /> {{ i18n.t('role.admin') }}</label>
         <label class="checkbox"><input type="checkbox" name="inviteExecutive" data-testid="invite-executive" [(ngModel)]="inviteExecutive" /> {{ i18n.t('role.executive') }}</label>

@@ -75,6 +75,8 @@ interface ChartMember {
 export class TaskDetailComponent {
   /** Route parameter (withComponentInputBinding). */
   readonly id = input.required<string>();
+  /** Query param `from`: the list the Task was opened from, so the back link returns there. */
+  readonly from = input<string>();
   protected readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
 

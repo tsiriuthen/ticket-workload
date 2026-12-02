@@ -22,8 +22,8 @@ import { SkeletonComponent } from './skeleton.component';
       @else if (view.failed()) { <app-load-failed [loader]="view" testid="settings" /> }
       @else {
       <form (ngSubmit)="save()" novalidate>
-        <label>{{ i18n.t('settings.code') }}
-          <input pInputText class="org-code-input" name="code" data-testid="settings-code" [(ngModel)]="code" maxlength="5" />
+        <label><span class="label-text">{{ i18n.t('settings.code') }}<span class="required-mark" aria-hidden="true">*</span></span>
+          <input pInputText class="org-code-input" name="code" data-testid="settings-code" [placeholder]="i18n.t('ph.orgCode')" [(ngModel)]="code" maxlength="5" />
         </label>
         <p class="hint">{{ i18n.t('settings.codeNote') }}</p>
         @if (error()) { <p class="error" data-testid="settings-error">{{ error() }}</p> }

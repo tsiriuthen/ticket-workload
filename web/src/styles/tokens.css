@@ -19,6 +19,7 @@
   --indigo-600: #4f46e5;
   --indigo-700: #4338ca;
   --indigo-800: #3730a3;
+  --indigo-900: #312e81;
   /* semantic hues */
   --green-50: #ecfdf5;
   --green-700: #047857;
@@ -73,6 +74,9 @@
   --color-action-primary-hover: var(--indigo-700);
   --color-action-primary-subtle: var(--indigo-50);
   --color-action-primary-text: var(--indigo-700);
+  /* Links: brighter at rest, clearly darker and heavier on hover (no underline) */
+  --color-link: var(--indigo-600);
+  --color-link-hover: var(--indigo-900);
   --color-focus-ring: var(--indigo-600);
   --color-feedback-success-bg: var(--green-50);
   --color-feedback-success-text: var(--green-700);

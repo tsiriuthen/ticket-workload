@@ -4,7 +4,7 @@
 - Date: 2026-12-02
 - Branch: `feature/ui-checking` (from `develop`), commits `9697d6a`, `aeb5fe8`
 - Builds on: [0002 UI polish](0002-ui-polish-shell-and-members.md), [0003 Web code structure](0003-web-code-structure.md)
-- Approved-by: _(tech lead, name and date)_
+- Approved-by: Tarathep Siriuthen (Tech lead) 2026-12-02
 
 ## Why
 After the v1.1.0 release the product owner went through the running app and asked for a round of quick look-and-feel changes ("vibe" first, written up afterwards, as in 0002). Each item below came from that review.
